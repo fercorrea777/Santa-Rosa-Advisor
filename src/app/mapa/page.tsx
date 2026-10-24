@@ -10,7 +10,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  getCobertura, getModelosPorTecnologia, getPorDimension, getRankingModelos, TECNOLOGIAS,
+  getCobertura, getModelosPorTecnologia, getRankingModelos, TECNOLOGIAS,
   type Fuente,
 } from "@/lib/cadam/mercado";
 import {
@@ -20,6 +20,8 @@ import {
 } from "@/lib/cadam/bandas";
 import { MapaClases, type CeldaMapa } from "@/components/dashboard/mapa-clases";
 import { claseDe, ordenClase } from "@/lib/cadam/clases";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
+import { hay } from "@/lib/filtro-lista";
 import { SIN_DATO_TECNOLOGIA } from "@/lib/informes/segmento-version";
 import { getStockPropio } from "@/lib/informes/propios";
 import { getPreciosCompetencia } from "@/lib/informes/precios-competencia";
@@ -56,7 +58,7 @@ export default async function MapaPage({
 }) {
   const i18n = await getI18n();
   const { t, tr, fmt } = i18n;
-  const { formatFecha, formatPct, formatUnidades, etiquetaPeriodo, aclaracionCortes } = fmt;
+  const { formatFecha, formatPct, formatUnidades, etiquetaPeriodo, aclaracionCortes, nombreDeSegmento } = fmt;
   const sp = await searchParams;
   const cobertura = getCobertura();
   // Fuente de las unidades (Croman, 15/09/2026: "el mismo selector en Dónde
@@ -79,8 +81,12 @@ export default async function MapaPage({
 
   // Opciones del filtro de tipo: todos los tipos del período. No se le
   // aplica el filtro de tipo, si no la lista se reduciría a lo elegido.
-  const opcionesSegmento = getPorDimension(fuente, "segmento", { ...rango, tecnologia: f.tecnologia })
-    .map((d) => d.valor);
+  const opcionesSegmento = opcionesConConteo(
+    fuente, "segmento", { ...rango, tecnologia: f.tecnologia, segmento: f.segmento }, nombreDeSegmento
+  );
+  const opcionesTecnologia = esImportacion
+    ? []
+    : opcionesConConteo("matriculacion", "tecnologia", { ...rango, segmento: f.segmento, tecnologia: f.tecnologia }, undefined, TECNOLOGIAS);
 
   // Unidades: CADAM, todas las marcas. Sin filtro de marca: el mapa es el
   // mercado entero. Tipo y motorización sí se respetan, para mirar solo las
@@ -246,9 +252,9 @@ export default async function MapaPage({
 
   // Los segmentos llegan de CADAM tal cual («Automovil»): t() los deja así en castellano y en inglés les pone nombre.
   const recorte = [
-    f.segmento ? t("solo {x}", { x: t(f.segmento) }) : null,
+    hay(f.segmento) ? t("solo {x}", { x: f.segmento.map((x) => t(x)).join(" + ") }) : null,
     claseFiltro ? t("solo {x}", { x: t(claseFiltro) }) : null,
-    f.tecnologia ? t("solo {x}", { x: f.tecnologia }) : null,
+    hay(f.tecnologia) ? t("solo {x}", { x: f.tecnologia.join(" + ") }) : null,
   ].filter(Boolean).join(" · ");
   const recorteTxt = recorte ? ` · ${recorte}` : "";
 
@@ -291,7 +297,7 @@ export default async function MapaPage({
               { param: "clase", label: t("Clase"), valores: opcionesClase },
               ...(esImportacion
                 ? []
-                : [{ param: "tecnologia", label: t("Motorización"), valores: [...TECNOLOGIAS] }]),
+                : [{ param: "tecnologia", label: t("Motorización"), valores: opcionesTecnologia }]),
             ]}
           />
         </div>
@@ -369,7 +375,7 @@ export default async function MapaPage({
           <CardTitle>{t("Mercado por clase y motorización — {periodo}", { periodo })}</CardTitle>
           <p className="text-xs text-muted-foreground">
             {t("La motorización la informa CADAM en cada matriculación: ICE es combustión; MHEV, HEV y PHEV son híbridos (el PHEV se enchufa); REEV es eléctrico con motor de apoyo; EV, eléctrico puro. Mismo dibujo que el mapa de precios.")}
-            {f.tecnologia ? ` ${t("El filtro de motorización no recorta este mapa: es la dimensión de sus columnas.")}` : ""}
+            {hay(f.tecnologia) ? ` ${t("El filtro de motorización no recorta este mapa: es la dimensión de sus columnas.")}` : ""}
           </p>
         </CardHeader>
         <CardContent>

@@ -100,7 +100,7 @@ export default async function AccionesComercialesPage({
   const modelosDe = (fuente: "matriculacion" | "importacion", marca: string): UnidadesModelo[] => {
     const f = fuente === "matriculacion" ? fMat : fImp;
     if (!f) return [];
-    return getRankingModelos(fuente, { ...f, marca }, 500).map((r) => ({ modelo: r.modelo ?? r.clave, unidades: r.unidades }));
+    return getRankingModelos(fuente, { ...f, marca: [marca] }, 500).map((r) => ({ modelo: r.modelo ?? r.clave, unidades: r.unidades }));
   };
 
   // Facturación propia (Cars). Si Postgres no responde, la columna no
@@ -190,7 +190,7 @@ export default async function AccionesComercialesPage({
           ...(meses.length > 1
             ? [{ param: "mes", label: t("Mes"), valores: meses.map((m) => ({ valor: m, label: nombreMes(m) })) }]
             : []),
-          { param: "segmento", label: t("Segmento"), valores: segmentos },
+          { param: "segmento", label: t("Segmento"), valores: segmentos, unico: true },
         ]}
       />
 

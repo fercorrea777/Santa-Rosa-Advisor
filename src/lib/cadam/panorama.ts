@@ -6,6 +6,7 @@ import {
   type PuntoMensual,
 } from "./mercado";
 import { GRUPO_PROPIO, GRUPO_RESTO, grupoDeMarca } from "./grupos";
+import { hay } from "../filtro-lista";
 import {
   MARCAS_EN_TREEMAP, MARCA_OTRAS, type AnioEstacional, type ItemTreemap, type MarcaPropia, type Serie12, type TreemapMarcas,
 } from "./panorama-tipos";
@@ -51,13 +52,19 @@ export function participacionPropiaMensual(
 ): Record<number, Serie12> {
   const mercado = getSerieMensual(fuente, anios, cortes);
   const propiasPorMes = new Map<string, number>();
-  if (cortes.marca) {
-    if (propias.has(cortes.marca)) {
-      for (const p of mercado) propiasPorMes.set(`${p.anio}-${p.mes}`, p.unidades);
+  if (hay(cortes.marca)) {
+    // Con marcas elegidas, lo «propio» es lo que esas marcas tienen de nuestro:
+    // las que son nuestras, sumadas. El mercado ya viene recortado a ellas.
+    const nuestras = cortes.marca.filter((m) => propias.has(m));
+    if (nuestras.length) {
+      for (const p of getSerieMensual(fuente, anios, { ...cortes, marca: nuestras })) {
+        const k = `${p.anio}-${p.mes}`;
+        propiasPorMes.set(k, (propiasPorMes.get(k) ?? 0) + p.unidades);
+      }
     }
   } else {
     for (const marca of propias) {
-      for (const p of getSerieMensual(fuente, anios, { ...cortes, marca })) {
+      for (const p of getSerieMensual(fuente, anios, { ...cortes, marca: [marca] })) {
         const k = `${p.anio}-${p.mes}`;
         propiasPorMes.set(k, (propiasPorMes.get(k) ?? 0) + p.unidades);
       }

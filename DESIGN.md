@@ -227,6 +227,36 @@ gobierna solo los gráficos (los años de las series) **no va en la barra**: viv
 en el encabezado de la sección que cambia (`<Seccion accion={…}>`), porque en la
 barra parece un filtro más y no mueve ninguna cifra.
 
+### Marca, Segmento y Tecnología: desplegable de casillas
+
+Copiado del filtro de presentacion.santarosa.lat (`dashboard/desplegable-filtro.
+tsx`). Se elige **más de una** opción a la vez: el botón dice «Todos», el nombre
+si hay una, «N elegidos» si hay varias (y se tiñe con el acento, con el texto en
+peso medio, para que se vea que hay filtro); el menú lista las opciones con
+casillas, **las unidades de cada una a la derecha** y, al pie, «Todos» y
+«Ninguno». Con 12 o más opciones (las marcas) trae un buscador; en el celular no
+se enfoca solo, porque el teclado taparía la lista.
+
+- **Sin nada elegido es «Todos»**: «Todos» y «Ninguno» hacen lo mismo (sacan el
+  filtro). No existe un filtro que no deje pasar nada.
+- **En la URL** viaja en un solo parámetro con comas: `?marca=TOYOTA,KIA`
+  (`lib/filtro-lista.ts`). Ningún valor de CADAM lleva coma. `Filtro.marca`,
+  `.segmento` y `.tecnologia` son `string[]`; la pregunta «¿hay filtro?» se hace con
+  `hay()`, nunca con la verdad del arreglo (un `[]` es verdadero).
+- **Las unidades** de cada opción respetan el período y los OTROS filtros, no el
+  propio (`lib/cadam/opciones-filtro.ts`, sobre `getPorDimension`): con «SUV»
+  elegido las marcas muestran lo que tienen en SUV. Las opciones sin unidades se
+  esconden, salvo las ya elegidas.
+- **Un clic en un gráfico, un recuadro del Panorama o una fila de ranking alterna
+  la pertenencia** (`alternar` de `useFiltroUrl`): desde «Todos» da lo mismo que
+  antes (esa marca sola); un clic en otra la suma; en una que ya está, la saca.
+- **Elección única** (`unico: true` en la opción de `FiltroPeriodo`) para las
+  pantallas cuyo dato no sabe de varios valores: el portafolio de UNA marca y las
+  planillas de acciones y rentabilidad. Se ve igual (radios en vez de casillas, sin
+  «Ninguno») para que la barra sea una sola.
+- Las pantallas con detalle (Segmentos, Combustibles) muestran el conjunto
+  elegido con el título unido por « + » («SUV + Pick Up»).
+
 ## Menú lateral, perfil y búsqueda
 
 - El menú se **pliega** a 72 px (cookie `advisor_menu`, que el servidor lee para

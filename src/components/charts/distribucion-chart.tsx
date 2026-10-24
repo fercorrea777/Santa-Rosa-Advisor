@@ -52,8 +52,8 @@ export function DistribucionChart({
   const { t, tr, fmt } = useI18n();
   const { decimal, formatUnidades, nombreDeSegmento } = fmt;
   const theme = useChartTheme();
-  const { leer, alternar } = useFiltroUrl();
-  const activo = param ? leer(param) : null;
+  const { leerLista, alternar } = useFiltroUrl();
+  const activos = param ? leerLista(param) : [];
 
   const ordenados = [...datos].sort((a, b) => b.valor - a.valor);
   const visibles = ordenados.slice(0, maximo);
@@ -114,7 +114,7 @@ export function DistribucionChart({
         `${etiqueta(p.name)}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")} · <b>${pct(p.value)}</b>` +
         (param && p.name !== nombreOtros
           ? `<br/><span style="font-size:11px;opacity:.75">${
-              activo === p.name ? t("Clic para quitar el filtro") : t("Clic para filtrar")
+              activos.includes(p.name) ? t("Clic para quitar el filtro") : t("Clic para filtrar")
             }</span>`
           : ""),
     },
@@ -163,7 +163,7 @@ export function DistribucionChart({
           // Degradado horizontal en las barras vivas: cuerpo pleno que se
           // enciende hacia la punta. Las filtradas-fuera quedan en gris.
           color: (p: { name: string }) => {
-            if (activo && p.name !== activo) return theme.grid;
+            if (activos.length && !activos.includes(p.name)) return theme.grid;
             const c = vivo(p.name);
             return {
               type: "linear" as const,

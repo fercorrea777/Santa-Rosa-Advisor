@@ -16,6 +16,8 @@ import {
   getSerieMensual, SEGMENTO_SIN_CLASIFICAR, type FilaDimension, type Fuente,
 } from "@/lib/cadam/mercado";
 import { getMarcasPropiasSet } from "@/lib/cadam/config";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
+import { conAlternado, hay, listaAUrl } from "@/lib/filtro-lista";
 import { serieAAnios } from "@/lib/serie";
 import { getI18n } from "@/lib/i18n/servidor";
 import { N_ } from "@/lib/i18n/traducir";
@@ -65,12 +67,15 @@ export default async function SegmentosPage({
   const otros: Map<string, FilaDimension> = new Map(
     secundaria && fSec ? getPorDimension(secundaria, "segmento", fSec).map((s) => [s.valor, s]) : []
   );
-  const seleccionado = f.segmento;
+  // Uno o varios segmentos elegidos (el desplegable de casillas): el detalle de
+  // abajo vale para el conjunto. Sin ninguno, solo la comparación entre segmentos.
+  const seleccionados = f.segmento ?? [];
+  const seleccionado = hay(seleccionados) ? seleccionados.map(segmentoVisible).join(" + ") : "";
 
   // Participacion de marcas propias dentro de cada segmento (fuente principal).
   const propiasPorSegmento = new Map<string, number>();
   for (const s of segmentos) {
-    const marcas = getRankingMarcas(principal, { ...fPrin, segmento: s.valor });
+    const marcas = getRankingMarcas(principal, { ...fPrin, segmento: [s.valor] });
     const propiasU = marcas.filter((m) => propias.has(m.marca))
       .reduce((acc, m) => acc + m.unidades, 0);
     propiasPorSegmento.set(s.valor, s.unidades ? propiasU / s.unidades : 0);
@@ -84,7 +89,7 @@ export default async function SegmentosPage({
   // Drill-down: al elegir un segmento se muestran sus marcas y modelos.
   const aniosSerie = [f.anio - 1, f.anio].filter((a) => cobertura[principal].anios.includes(a));
   const serie = seleccionado
-    ? serieAAnios(getSerieMensual(principal, aniosSerie, { segmento: seleccionado }), aniosSerie)
+    ? serieAAnios(getSerieMensual(principal, aniosSerie, { segmento: seleccionados }), aniosSerie)
     : [];
   const marcasSeg = seleccionado ? getRankingMarcas(principal, fPrin) : [];
   const modelosSeg = seleccionado ? getRankingModelos(principal, fPrin, 100) : [];
@@ -98,8 +103,13 @@ export default async function SegmentosPage({
       const val = Array.isArray(v) ? v[0] : v;
       if (val) q.set(k, val);
     }
-    q.set("segmento", segmento);
-    return `/segmentos?${q.toString()}`;
+    // Alterna la pertenencia (el filtro admite varios): un clic suma el
+    // segmento a los elegidos o lo saca.
+    const nueva = listaAUrl(conAlternado(seleccionados, segmento));
+    if (nueva) q.set("segmento", nueva);
+    else q.delete("segmento");
+    const qs = q.toString();
+    return qs ? `/segmentos?${qs}` : "/segmentos";
   };
   const rotuloUnidades = principal === "importacion" ? t("importadas en el período") : t("matriculadas en el período");
   const fuentePrin = t(NOMBRE[principal]);
@@ -127,7 +137,7 @@ export default async function SegmentosPage({
             mesMaximoPorAnio={mesMax}
             opciones={[{
               param: "segmento", label: t("Segmento"),
-              valores: segmentos.map((s) => s.valor),
+              valores: opcionesConConteo(principal, "segmento", fPrin, nombreDeSegmento),
             }]}
           />
         </div>
@@ -160,7 +170,7 @@ export default async function SegmentosPage({
                 href={enlace(s.valor)}
                 className={cn(
                   "flex flex-col gap-1.5 py-3",
-                  s.valor === seleccionado && "-mx-3 rounded-md bg-primary/5 px-3"
+                  s.valor !== "" && seleccionados.includes(s.valor) && "-mx-3 rounded-md bg-primary/5 px-3"
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -229,7 +239,7 @@ export default async function SegmentosPage({
                 {segmentos.map((s, i) => {
                   const o = otros.get(s.valor);
                   return (
-                    <TableRow key={s.valor} className={s.valor === seleccionado ? "bg-primary/5" : undefined}>
+                    <TableRow key={s.valor} className={seleccionados.includes(s.valor) ? "bg-primary/5" : undefined}>
                       <TableCell className="tabular-nums text-muted-foreground">{i + 1}</TableCell>
                       <TableCell className="font-medium">
                         <Link href={enlace(s.valor)} className="hover:underline">
@@ -281,7 +291,7 @@ export default async function SegmentosPage({
           <Card>
             <CardHeader>
               <CardTitle>
-                {t("Evolución mensual — {segmento}, {fuente}", { segmento: segmentoVisible(seleccionado), fuente: fuentePrin })}
+                {t("Evolución mensual — {segmento}, {fuente}", { segmento: seleccionado, fuente: fuentePrin })}
               </CardTitle>
               <p className="text-xs text-muted-foreground">
                 {t("Una línea por año: dice si el segmento está creciendo o si solo se movió con el mercado.")}
@@ -293,18 +303,18 @@ export default async function SegmentosPage({
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>{t("Marcas líderes en {segmento} · {fuente}", { segmento: segmentoVisible(seleccionado), fuente: fuentePrin })}</CardTitle>
+                <CardTitle>{t("Marcas líderes en {segmento} · {fuente}", { segmento: seleccionado, fuente: fuentePrin })}</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   {t("Contra quién se compite en ese segmento. Las marcas propias van resaltadas.")}
                 </p>
               </CardHeader>
               <CardContent>
-                <TablaRanking filas={marcasSeg} nombreArchivo={`segmento-${seleccionado}-marcas-${principal}`} />
+                <TablaRanking filas={marcasSeg} nombreArchivo={`segmento-${seleccionados.join("+")}-marcas-${principal}`} />
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>{t("Modelos líderes en {segmento} · {fuente}", { segmento: segmentoVisible(seleccionado), fuente: fuentePrin })}</CardTitle>
+                <CardTitle>{t("Modelos líderes en {segmento} · {fuente}", { segmento: seleccionado, fuente: fuentePrin })}</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   {t("Los modelos concretos que se llevan el segmento: es el nivel al que el cliente elige.")}
                 </p>
@@ -312,7 +322,7 @@ export default async function SegmentosPage({
               <CardContent>
                 <TablaRanking filas={modelosSeg} mostrarModelo
                   fuente={principal}
-                  nombreArchivo={`segmento-${seleccionado}-modelos-${principal}`} />
+                  nombreArchivo={`segmento-${seleccionados.join("+")}-modelos-${principal}`} />
               </CardContent>
             </Card>
           </div>

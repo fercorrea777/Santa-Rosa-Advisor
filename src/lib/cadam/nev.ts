@@ -7,6 +7,7 @@ import {
   type FilaDimension, type FilaRanking, type Filtro, type PuntoMensual, type RangoMeses,
 } from "./mercado";
 import { N_ } from "../i18n/traducir";
+import { condicionLista, hay } from "../filtro-lista";
 
 /**
  * Tecnología del lado de IMPORTACIÓN.
@@ -68,13 +69,15 @@ export function recortarANev<T extends RangoMeses>(f: T): T & { recortado: boole
 function where(f: Partial<Filtro> & RangoMeses) {
   const cond = ["anio = ?", "mes BETWEEN ? AND ?"];
   const args: (string | number)[] = [f.anio, f.mesDesde, f.mesHasta];
-  if (f.tecnologia) {
-    cond.push("tecnologia = ?");
-    args.push(f.tecnologia);
+  if (hay(f.tecnologia)) {
+    const c = condicionLista("tecnologia", f.tecnologia);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
-  if (f.marca) {
-    cond.push("marca = ?");
-    args.push(f.marca);
+  if (hay(f.marca)) {
+    const c = condicionLista("marca", f.marca);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   if (f.modelo) {
     cond.push("modelo = ?");
@@ -164,18 +167,20 @@ export function getTecnologiasImportacion(f: Filtro): FilaDimension[] {
  *  meses sin dato no vuelven. */
 export function getSerieMensualNev(
   anios: number[],
-  extra?: { tecnologia?: string; marca?: string }
+  extra?: { tecnologia?: string[]; marca?: string[] }
 ): PuntoMensual[] {
   if (!anios.length) return [];
   const cond = [`anio IN (${anios.map(() => "?").join(",")})`];
   const args: (string | number)[] = [...anios];
-  if (extra?.tecnologia) {
-    cond.push("tecnologia = ?");
-    args.push(extra.tecnologia);
+  if (hay(extra?.tecnologia)) {
+    const c = condicionLista("tecnologia", extra.tecnologia);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
-  if (extra?.marca) {
-    cond.push("marca = ?");
-    args.push(extra.marca);
+  if (hay(extra?.marca)) {
+    const c = condicionLista("marca", extra.marca);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   return getDb()
     .prepare(

@@ -1,5 +1,6 @@
 "use client";
 
+import { listaAUrl } from "@/lib/filtro-lista";
 import { useFiltroUrl } from "@/lib/filtro-url";
 import { useI18n } from "@/lib/i18n/cliente";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function SelectorFuente({
   deshabilitadas?: Partial<Record<FuenteVista, string>>;
 }) {
   const { t } = useI18n();
-  const { leer, setParams, pendiente } = useFiltroUrl();
+  const { leer, leerLista, setParams, pendiente } = useFiltroUrl();
   const vista = (leer("fuente") ?? fuente) as FuenteVista;
   const opciones: FuenteVista[] = conAmbas
     ? ["ambas", "matriculacion", "importacion"]
@@ -54,11 +55,17 @@ export function SelectorFuente({
 
   const set = (v: string) => {
     // La tecnologia (casi) solo existe del lado de matriculacion: al pasar
-    // a importacion se descarta para no dejar un filtro que no aplica.
-    const tec = leer("tecnologia");
-    const conservar = !!tec && tecnologiasImportacion.includes(tec);
+    // a importacion se descartan las que no existen allá para no dejar un
+    // filtro que no aplica (de las elegidas quedan solo las que la
+    // importación trae).
     const valor = v === porDefecto ? null : v;
-    setParams(v === "importacion" && !conservar ? { fuente: valor, tecnologia: null } : { fuente: valor });
+    if (v !== "importacion") {
+      setParams({ fuente: valor });
+      return;
+    }
+    const tecs = leerLista("tecnologia");
+    const validas = tecs.filter((x) => tecnologiasImportacion.includes(x));
+    setParams(validas.length === tecs.length ? { fuente: valor } : { fuente: valor, tecnologia: listaAUrl(validas) });
   };
 
   return (

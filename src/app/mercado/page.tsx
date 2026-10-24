@@ -13,10 +13,12 @@ import { Seccion } from "@/components/dashboard/seccion";
 import { AccionesSemana } from "@/components/dashboard/acciones-semana";
 import { Panorama, type DatosPanorama } from "@/components/bento/panorama";
 import {
-  acotarAFuente, conPuestoDeMercado, getCobertura, getKpi, getOpcionesFiltro, getPorDimension,
+  acotarAFuente, conPuestoDeMercado, getCobertura, getKpi, getPorDimension, TECNOLOGIAS,
   getRankingGrupos, getRankingMarcas, getRankingModelos, getRankingVersiones, getSerieMensual, type Fuente,
 } from "@/lib/cadam/mercado";
 import { getMarcasPropiasSet, getParametros } from "@/lib/cadam/config";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
+import { hay } from "@/lib/filtro-lista";
 import {
   armarTreemap, estacionalidad, marcasPropias, participacionPropiaMensual, serieDeAnio,
 } from "@/lib/cadam/panorama";
@@ -31,7 +33,7 @@ export default async function MercadoPage({
 }) {
   const sp = await searchParams;
   const { t, tr, fmt } = await getI18n();
-  const { formatUnidades, etiquetaPeriodo, mesCorto, etiquetaCortes } = fmt;
+  const { formatUnidades, etiquetaPeriodo, mesCorto, etiquetaCortes, nombreDeSegmento } = fmt;
   const cobertura = getCobertura();
   // Fuente activa: manda sobre los cortes por dimension, el ranking y
   // TAMBIEN sobre hasta que mes se puede pedir. La importacion suele ir un
@@ -79,7 +81,6 @@ export default async function MercadoPage({
   // Los dos gráficos van lado a lado: con el mismo techo, la altura compara.
   const techoSerie = techoComun(serieMat, serieImp);
 
-  const opciones = getOpcionesFiltro();
   const segmentos = getPorDimension(fuente, "segmento", f);
   // La base de importacion no trae columna de tecnologia: ese corte solo
   // existe del lado de matriculacion (ver CADAM/DATOS.md).
@@ -97,7 +98,7 @@ export default async function MercadoPage({
     ((esImportacion ? import_ : matric).baseDisponible
       ? t("Variación contra {periodo}.", { periodo: periodoPrevio })
       : t("Sin datos de {anio} para comparar.", { anio: f.anio - 1 })) +
-    (f.segmento ? "" : ` ${t("Incluye livianos y pesados: filtrá por segmento para separarlos.")}`);
+    (hay(f.segmento) ? "" : ` ${t("Incluye livianos y pesados: filtrá por segmento para separarlos.")}`);
 
   // Ganadores y perdedores por variacion absoluta de unidades: es lo que
   // mueve el mercado. El % solo puede ser enorme sobre bases minimas.
@@ -252,14 +253,14 @@ export default async function MercadoPage({
             anios={cobertura[fuente].anios}
             mesMaximoPorAnio={mesMax}
             opciones={[
-              { param: "marca", label: t("Marca"), valores: opciones.marcas },
-              { param: "segmento", label: t("Segmento"), valores: opciones.segmentos },
+              { param: "marca", label: t("Marca"), valores: opcionesConConteo(fuente, "marca", f) },
+              { param: "segmento", label: t("Segmento"), valores: opcionesConConteo(fuente, "segmento", f, nombreDeSegmento) },
               ...(esImportacion
                 ? []
                 : [{
                     param: "tecnologia",
                     label: t("Tecnología"),
-                    valores: ["ICE", "MHEV", "HEV", "PHEV", "REEV", "EV"],
+                    valores: opcionesConConteo("matriculacion", "tecnologia", f, undefined, TECNOLOGIAS),
                   }]),
             ]}
           />

@@ -425,7 +425,7 @@ export function generarInforme(f: Filtro, etiquetaPeriodo: string, i18n: I18n): 
   // ----------------------------------------------------- oportunidades
   for (const s of segmentos) {
     if (s.unidades < 200) continue;
-    const marcasSeg = getRankingMarcas("matriculacion", { ...f, segmento: s.valor });
+    const marcasSeg = getRankingMarcas("matriculacion", { ...f, segmento: [s.valor] });
     const propiasSeg = marcasSeg.filter((m) => propias.has(m.marca))
       .reduce((acc, m) => acc + m.unidades, 0);
     const share = s.unidades ? propiasSeg / s.unidades : 0;
@@ -451,7 +451,7 @@ export function generarInforme(f: Filtro, etiquetaPeriodo: string, i18n: I18n): 
   for (const tec of tecnologias) {
     if (tec.valor === "ICE" || tec.variacion === null || tec.unidades < 50) continue;
     if (tec.variacion < 0.5) continue;
-    const marcasTec = getRankingMarcas("matriculacion", { ...f, tecnologia: tec.valor });
+    const marcasTec = getRankingMarcas("matriculacion", { ...f, tecnologia: [tec.valor] });
     const propiasTec = marcasTec.filter((m) => propias.has(m.marca))
       .reduce((acc, m) => acc + m.unidades, 0);
     const share = tec.unidades ? propiasTec / tec.unidades : 0;

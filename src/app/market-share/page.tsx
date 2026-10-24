@@ -7,10 +7,11 @@ import { TablaShare } from "@/components/dashboard/tabla-share";
 import { SelectorDimension } from "@/components/dashboard/selector-dimension";
 import { SerieAniosChart } from "@/components/charts/serie-anios-chart";
 import {
-  getCobertura, getOpcionesFiltro, getPorDimension, getSerieMensual,
+  getCobertura, getPorDimension, getSerieMensual,
   SIN_REPRESENTANTE, TECNOLOGIAS, type Fuente,
 } from "@/lib/cadam/mercado";
 import { getMarcasPropiasSet } from "@/lib/cadam/config";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
 import { getI18n } from "@/lib/i18n/servidor";
 import { N_ } from "@/lib/i18n/traducir";
 import { filtroDesdeUrl, type SearchParams } from "@/lib/periodo";
@@ -42,7 +43,6 @@ export default async function MarketSharePage({
     sp.fuente === "importacion" ? "importacion" : sp.fuente === "ambas" ? "ambas" : "matriculacion";
   const fuentes: Fuente[] = vista === "ambas" ? ["matriculacion", "importacion"] : [vista];
   const principal: Fuente = fuentes[0];
-  const opciones = getOpcionesFiltro();
   const propias = getMarcasPropiasSet();
 
   const dimRaw = String(sp.dim ?? "marca");
@@ -95,9 +95,9 @@ export default async function MarketSharePage({
     }
     const top5 = filas.slice(0, 5);
     const seriesShare = top5.map((r, i) => {
-      const corte = dimEfectiva === "marca" ? { marca: r.valor }
-        : dimEfectiva === "segmento" ? { segmento: r.valor }
-        : dimEfectiva === "tecnologia" ? { tecnologia: r.valor }
+      const corte = dimEfectiva === "marca" ? { marca: [r.valor] }
+        : dimEfectiva === "segmento" ? { segmento: [r.valor] }
+        : dimEfectiva === "tecnologia" ? { tecnologia: [r.valor] }
         : { empresa: r.valor };
       const puntos = getSerieMensual(fuente, anios, corte);
       const valores: (number | null)[] = Array(12).fill(null);
@@ -153,9 +153,9 @@ export default async function MarketSharePage({
             anios={cobertura[principal].anios}
             mesMaximoPorAnio={mesMax}
             opciones={[
-              { param: "segmento", label: t("Segmento"), valores: opciones.segmentos },
+              { param: "segmento", label: t("Segmento"), valores: opcionesConConteo(principal, "segmento", ventanaDe(principal), nombreDeSegmento) },
               ...(fuentes.includes("matriculacion")
-                ? [{ param: "tecnologia", label: t("Tecnología"), valores: [...TECNOLOGIAS] }]
+                ? [{ param: "tecnologia", label: t("Tecnología"), valores: opcionesConConteo("matriculacion", "tecnologia", ventanaDe("matriculacion"), undefined, TECNOLOGIAS) }]
                 : []),
             ]}
           />

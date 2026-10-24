@@ -33,7 +33,7 @@ export function TarjetaMarcas({ marcas, totalConVentas, fuente, periodoPrevio }:
   const [raiz, visto] = useEntrada();
   const montado = useMontado(visto);
   const reducido = useMenosMovimiento();
-  const { leer, alternar } = useFiltroUrl();
+  const { leerLista, alternar } = useFiltroUrl();
   const [ref, { w }] = useTamano();
   // De atrás para adelante: el último es el que se ve entero.
   const [orden, setOrden] = React.useState(() => marcas.map((m) => m.marca).reverse());
@@ -52,7 +52,7 @@ export function TarjetaMarcas({ marcas, totalConVentas, fuente, periodoPrevio }:
   const profundidad = Math.max(0, pila.length - 1);
   const alto = Math.round(Math.max(150, w * PROPORCION));
   const frente = porMarca.get(pila[pila.length - 1]);
-  const filtrada = frente ? leer("marca") === frente.marca : false;
+  const filtrada = frente ? leerLista("marca").includes(frente.marca) : false;
 
   return (
     <Tarjeta ref={raiz} className="flex flex-col md:col-span-1 xl:col-span-4" aria-label={t("Nuestras marcas")}>

@@ -36,6 +36,7 @@ import {
 } from "@/lib/informes/demanda-bitrix";
 import { tokens as tokensNombre } from "@/lib/informes/segmento-version";
 import { filtroDesdeUrl, type SearchParams } from "@/lib/periodo";
+import { hay, unica } from "@/lib/filtro-lista";
 import { getI18n } from "@/lib/i18n/servidor";
 import { cn } from "@/lib/utils";
 
@@ -125,11 +126,13 @@ export default async function OperacionPage({
   // usan mercado/rankings/etc), así que un link "?marca=JETOUR" de otra
   // pantalla ya llegaba filtrando CADAM a medias antes de este cambio —
   // ver el porqué de `mercado` más abajo.
-  const ventas = f.marca ? ventasCrudas.filter((v) => v.marca === f.marca) : ventasCrudas;
-  const stock = f.marca ? stockCrudo.filter((s) => s.marca === f.marca) : stockCrudo;
-  const asesoresCrudosF = f.marca
-    ? asesoresCrudos.filter((a) => a.marca === f.marca)
-    : asesoresCrudos;
+  // La marca admite VARIAS a la vez (desplegable de casillas): sin ninguna, todas.
+  const marcasSel = f.marca ?? [];
+  const marcaTxt = marcasSel.join(", ");
+  const deLasMarcas = (m: string) => !hay(marcasSel) || marcasSel.includes(m);
+  const ventas = ventasCrudas.filter((v) => deLasMarcas(v.marca));
+  const stock = stockCrudo.filter((s) => deLasMarcas(s.marca));
+  const asesoresCrudosF = asesoresCrudos.filter((a) => deLasMarcas(a.marca));
 
   // --- facturación del período filtrado, y del mismo período del año anterior
   const enVentana = (periodoTxt: string, anio: number, hasta = f.mesHasta) => {
@@ -278,7 +281,7 @@ export default async function OperacionPage({
     stockTodas.set(st.marca, x);
   }
   const filas = grupos
-    .filter((g) => !f.marca || g.marcas.includes(f.marca))
+    .filter((g) => !hay(marcasSel) || g.marcas.some((m) => marcasSel.includes(m)))
     .map((g) => {
       const facturado = sumaMeses(g.marcas, f.anio, f.mesDesde, f.mesHasta);
       const matriculado = g.marcas.reduce((acc, m) => acc + (matricTodas.get(m) ?? 0), 0);
@@ -463,7 +466,7 @@ export default async function OperacionPage({
   // abierta y cuánta se perdió, y por qué. Solo conteos; la marca y el
   // modelo vienen deducidos por Hermes (ver lib/informes/demanda-bitrix).
   const demandaPeriodo = demandaCruda.filter(
-    (d) => enVentana(d.periodo, f.anio) && (!f.marca || d.marca === f.marca)
+    (d) => enVentana(d.periodo, f.anio) && deLasMarcas(d.marca)
   );
   const hayDemanda = demandaPeriodo.length > 0;
   /** Motivos que no son demanda perdida sino basura del CRM: un lead
@@ -1074,7 +1077,7 @@ export default async function OperacionPage({
                   <CardHeader>
                     <CardTitle>
                       {t("Plan vs. facturado, mes a mes — {anio}", { anio: f.anio })}
-                      {f.marca ? ` · ${filas[0]?.etiqueta ?? f.marca}` : ""}
+                      {hay(marcasSel) ? ` · ${unica(marcasSel) ? (filas[0]?.etiqueta ?? marcaTxt) : marcaTxt}` : ""}
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">
                       {t("Barras: plan vigente ({version}) y facturado en Cars. Los meses sombreados ya cerraron en el Excel. La línea punteada es el presupuesto anual dividido doce, solo como referencia.", { version: presupuesto.version })}
@@ -1543,8 +1546,8 @@ export default async function OperacionPage({
                   <CardHeader>
                     <CardTitle>{t("Ranking retail — {periodo}", { periodo })}</CardTitle>
                     <p className="text-xs text-muted-foreground">
-                      {f.marca
-                        ? t("Los {n} de {total} asesores retail con más vehículos facturados de {marca}. Flotas y gerencia van aparte.", { n: Math.min(15, rankingAsesores.length), total: rankingAsesores.length, marca: f.marca })
+                      {hay(marcasSel)
+                        ? t("Los {n} de {total} asesores retail con más vehículos facturados de {marca}. Flotas y gerencia van aparte.", { n: Math.min(15, rankingAsesores.length), total: rankingAsesores.length, marca: marcaTxt })
                         : t("Los {n} de {total} asesores retail con más vehículos facturados. Flotas y gerencia van aparte.", { n: Math.min(15, rankingAsesores.length), total: rankingAsesores.length })}
                     </p>
                   </CardHeader>

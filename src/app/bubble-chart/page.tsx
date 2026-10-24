@@ -11,7 +11,7 @@ import { TablaVersiones } from "@/components/dashboard/tabla-versiones";
 import { Seccion } from "@/components/dashboard/seccion";
 import { SelectorVista } from "@/components/dashboard/selector-vista";
 import {
-  getCobertura, getOpcionesFiltro, getRankingModelos, getRankingVersiones,
+  getCobertura, getRankingModelos, getRankingVersiones, TECNOLOGIAS,
   type Fuente,
 } from "@/lib/cadam/mercado";
 import { getBurbujasVersion, getStockPropio } from "@/lib/informes/propios";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/cadam/bandas";
 import { asignarSegmento, SIN_CLASIFICAR, tokens } from "@/lib/informes/segmento-version";
 import { getMarcasPropiasSet } from "@/lib/cadam/config";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
 import { getI18n } from "@/lib/i18n/servidor";
 import { filtroDesdeUrl, type SearchParams } from "@/lib/periodo";
 
@@ -51,7 +52,7 @@ export default async function BubbleChartPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { t, tr, fmt } = await getI18n();
-  const { formatPct, formatUnidades, etiquetaPeriodo, etiquetaCortes, aclaracionCortes } = fmt;
+  const { formatPct, formatUnidades, etiquetaPeriodo, etiquetaCortes, aclaracionCortes, nombreDeSegmento } = fmt;
   const NOMBRE: Record<Fuente, string> = { matriculacion: t("matriculaciones"), importacion: t("importaciones") };
   const sp = await searchParams;
   const cobertura = getCobertura();
@@ -143,8 +144,6 @@ export default async function BubbleChartPage({
   // la base de importacion no las trae. Con fuente=importacion la tabla no
   // se muestra en vez de inventar un equivalente.
   const versiones = fuente === "matriculacion" ? getRankingVersiones(f, 400) : [];
-
-  const opciones = getOpcionesFiltro();
 
   // La lista de modelos sale de los datos ya filtrados, no de un catálogo
   // fijo: al elegir una marca (o un segmento) el desplegable se achica solo
@@ -322,14 +321,14 @@ export default async function BubbleChartPage({
             anios={anios}
             mesMaximoPorAnio={mesMax}
             opciones={[
-              { param: "marca", label: t("Marca"), valores: opciones.marcas },
+              { param: "marca", label: t("Marca"), valores: opcionesConConteo(fuente, "marca", f) },
               { param: "modelo", label: t("Modelo"), valores: modelosDisponibles },
-              { param: "segmento", label: t("Segmento"), valores: opciones.segmentos },
+              { param: "segmento", label: t("Segmento"), valores: opcionesConConteo(fuente, "segmento", f, nombreDeSegmento) },
               ...(fuentes.includes("matriculacion")
                 ? [{
                     param: "tecnologia",
                     label: t("Tecnología"),
-                    valores: ["ICE", "MHEV", "HEV", "PHEV", "REEV", "EV"],
+                    valores: opcionesConConteo("matriculacion", "tecnologia", f, undefined, TECNOLOGIAS),
                   }]
                 : []),
             ]}

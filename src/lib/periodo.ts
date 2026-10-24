@@ -1,4 +1,5 @@
 import type { Filtro } from "./cadam/mercado";
+import { listaDeUrl } from "./filtro-lista";
 import { I18N_ES } from "./i18n/crear";
 
 /**
@@ -82,9 +83,9 @@ export function filtroDesdeUrl(
     anio,
     mesDesde: desde,
     mesHasta: hasta,
-    segmento: txt(sp.segmento),
-    tecnologia: txt(sp.tecnologia),
-    marca: txt(sp.marca),
+    segmento: listaDeUrl(sp.segmento),
+    tecnologia: listaDeUrl(sp.tecnologia),
+    marca: listaDeUrl(sp.marca),
     empresa: txt(sp.empresa),
     modelo: txt(sp.modelo),
     version: txt(sp.version),

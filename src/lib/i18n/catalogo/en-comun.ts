@@ -150,6 +150,12 @@ const EN: Record<string, string> = {
   "Los controles que corrieron al cargar los archivos y qué no cerró.":
     "The checks that ran when the files were loaded, and what did not reconcile.",
   "Marcas propias, metas y competidores.": "Own brands, targets and competitors.",
+
+  // Desplegable de filtro con casillas (marca, segmento, tecnología)
+  "Ninguno": "None",
+  "{n} elegidos": "{n} selected",
+  "Buscar…": "Search…",
+  "Buscar en {filtro}": "Search {filtro}",
 };
 
 export default EN;

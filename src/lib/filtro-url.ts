@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { conAlternado, esFiltroMultiple, listaAUrl, listaDeUrl } from "@/lib/filtro-lista";
 
 /**
  * Todos los filtros del tablero, con la misma mecánica.
@@ -92,13 +93,36 @@ export function useFiltroUrl() {
     [pathname, router, sp]
   );
 
-  /** Pone o quita un valor: si ya está puesto ese mismo, lo saca. Es lo que
-   *  hacen las barras de los gráficos y las celdas del ranking. */
+  /** Los valores de un filtro de varios (marca, segmento, tecnología), contando
+   *  el clic que todavía viaja. `[]` es «Todos». */
+  const leerLista = React.useCallback(
+    (param: string): string[] => {
+      const valor = leer(param);
+      // Solo marca, segmento y tecnología viajan como lista: un modelo o una
+      // versión puede llevar una coma en el nombre y no se parte.
+      if (!esFiltroMultiple(param)) return valor && valor !== "todos" ? [valor] : [];
+      return listaDeUrl(valor) ?? [];
+    },
+    [leer]
+  );
+
+  /** Pone o quita un valor. Es lo que hacen las barras de los gráficos, los
+   *  recuadros del Panorama y las celdas del ranking.
+   *
+   *  En los filtros de varios valores (marca, segmento, tecnología) alterna la
+   *  PERTENENCIA: el primer clic lo pone, otro clic en otra marca la suma, y un
+   *  clic en una que ya está la saca. Desde «Todos» el primer clic da lo mismo
+   *  que antes (esa marca sola). En los demás, si ya está puesto ese mismo, lo
+   *  saca; si no, lo reemplaza. */
   const alternar = React.useCallback(
     (param: string, valor: string) => {
+      if (esFiltroMultiple(param)) {
+        setParams({ [param]: listaAUrl(conAlternado(leerLista(param), valor)) });
+        return;
+      }
       setParams({ [param]: leer(param) === valor ? null : valor });
     },
-    [leer, setParams]
+    [leer, leerLista, setParams]
   );
 
   /** Vuelve a la pantalla sin ningún filtro. La pestaña elegida se queda:
@@ -125,5 +149,5 @@ export function useFiltroUrl() {
     return [...claves];
   }, [sp, tentativo]);
 
-  return { leer, leerNum, setParams, alternar, limpiar, puestos, pendiente };
+  return { leer, leerLista, leerNum, setParams, alternar, limpiar, puestos, pendiente };
 }

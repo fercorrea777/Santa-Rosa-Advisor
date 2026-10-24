@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { InformesPanel } from "@/components/copiloto/informes-panel";
 import { ConocimientoPanel } from "@/components/copiloto/conocimiento-panel";
 import { Seccion } from "@/components/dashboard/seccion";
-import { getCobertura, getOpcionesFiltro } from "@/lib/cadam/mercado";
+import { getCobertura } from "@/lib/cadam/mercado";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
 import { generarInforme, type Item, type Prioridad, type Tipo } from "@/lib/cadam/inteligencia";
 import { generarLecturaPropia } from "@/lib/informes/inteligencia-propia";
 import { getI18n } from "@/lib/i18n/servidor";
@@ -46,11 +47,10 @@ export default async function InteligenciaPage({
   const sp = await searchParams;
   const i18n = await getI18n();
   const { t, tr, fmt } = i18n;
-  const { etiquetaPeriodo, etiquetaCortes } = fmt;
+  const { etiquetaPeriodo, etiquetaCortes, nombreDeSegmento } = fmt;
   const cobertura = getCobertura();
   const f = filtroDesdeUrl(sp, cobertura.matriculacion.ultimo);
   const periodo = etiquetaPeriodo(f.anio, f.mesDesde, f.mesHasta);
-  const opciones = getOpcionesFiltro();
   const deCadam = generarInforme(f, periodo, i18n);
   // La otra mitad de la lectura: nuestra operación (Cars), la demanda de
   // Bitrix, la pauta de Meta y el mercado por clase de vehículo. Mismo
@@ -80,7 +80,7 @@ export default async function InteligenciaPage({
       <FiltroPeriodo
         anios={cobertura.matriculacion.anios}
         mesMaximoPorAnio={mesMax}
-        opciones={[{ param: "segmento", label: t("Segmento"), valores: opciones.segmentos }]}
+        opciones={[{ param: "segmento", label: t("Segmento"), valores: opcionesConConteo("matriculacion", "segmento", f, nombreDeSegmento) }]}
       />
 
       {informe.advertencias.map((a, i) => <NotaDato key={i}>{a}</NotaDato>)}

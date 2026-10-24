@@ -4,6 +4,7 @@ import { getDb } from "./db";
 import { getMarcasPropiasSet } from "./config";
 import { GRUPO_PROPIO, repartirUnidades } from "./grupos";
 import { normalizarTecnologias } from "../informes/segmento-version";
+import { condicionLista, hay } from "../filtro-lista";
 import { N_ } from "../i18n/traducir";
 
 /**
@@ -32,9 +33,12 @@ export interface RangoMeses {
 }
 
 export interface Filtro extends RangoMeses {
-  segmento?: string;
-  tecnologia?: string;
-  marca?: string;
+  /** Marca, segmento y tecnología admiten VARIOS valores a la vez (el
+   *  desplegable de casillas de la barra de filtros). Sin valores o vacío =
+   *  sin filtrar. En la URL viajan separados por coma: `?marca=TOYOTA,KIA`. */
+  segmento?: string[];
+  tecnologia?: string[];
+  marca?: string[];
   empresa?: string;
   /** Modelo base ('HILUX'). En importacion es la columna `modelo`. */
   modelo?: string;
@@ -187,13 +191,15 @@ function where(fuente: Fuente, f: Filtro, alias = "") {
   const p = alias ? `${alias}.` : "";
   const cond = [`${p}anio = ?`, `${p}mes BETWEEN ? AND ?`];
   const args: (string | number)[] = [f.anio, f.mesDesde, f.mesHasta];
-  if (f.segmento) {
-    cond.push(`${p}segmento = ?`);
-    args.push(f.segmento);
+  if (hay(f.segmento)) {
+    const c = condicionLista(`${p}segmento`, f.segmento);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
-  if (f.marca) {
-    cond.push(`${p}marca = ?`);
-    args.push(f.marca);
+  if (hay(f.marca)) {
+    const c = condicionLista(`${p}marca`, f.marca);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   if (f.modelo) {
     // En matriculacion el modelo vive en `modelo_base` (derivado); en
@@ -202,9 +208,10 @@ function where(fuente: Fuente, f: Filtro, alias = "") {
     args.push(f.modelo);
   }
   // tecnologia, empresa y version solo existen en matriculacion
-  if (fuente === "matriculacion" && f.tecnologia) {
-    cond.push(`${p}tecnologia = ?`);
-    args.push(f.tecnologia);
+  if (fuente === "matriculacion" && hay(f.tecnologia)) {
+    const c = condicionLista(`${p}tecnologia`, f.tecnologia);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   if (f.empresa) {
     if (fuente === "matriculacion") {
@@ -342,17 +349,20 @@ export function getSerieMensual(
   const db = getDb();
   const cond: string[] = [`anio IN (${anios.map(() => "?").join(",")})`];
   const args: (string | number)[] = [...anios];
-  if (extra?.segmento) {
-    cond.push("segmento = ?");
-    args.push(extra.segmento);
+  if (hay(extra?.segmento)) {
+    const c = condicionLista("segmento", extra.segmento);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
-  if (extra?.marca) {
-    cond.push("marca = ?");
-    args.push(extra.marca);
+  if (hay(extra?.marca)) {
+    const c = condicionLista("marca", extra.marca);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
-  if (fuente === "matriculacion" && extra?.tecnologia) {
-    cond.push("tecnologia = ?");
-    args.push(extra.tecnologia);
+  if (fuente === "matriculacion" && hay(extra?.tecnologia)) {
+    const c = condicionLista("tecnologia", extra.tecnologia);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   if (extra?.empresa) {
     if (fuente === "matriculacion") {
@@ -583,7 +593,7 @@ export function getRankingGrupos(fuente: Fuente, filtro: Filtro): FilaGrupo[] {
   const previo = porGrupo(ant);
   // Con segmento o tecnología puestos, además del puesto «en el segmento», el
   // del mercado entero. En importación la tecnología no recorta nada.
-  const recorta = !!act.segmento || (fuente === "matriculacion" && !!act.tecnologia);
+  const recorta = hay(act.segmento) || (fuente === "matriculacion" && hay(act.tecnologia));
   const entero = recorta ? porGrupo({ anio: act.anio, mesDesde: act.mesDesde, mesHasta: act.mesHasta }) : null;
   const totalEntero = entero ? [...entero.values()].reduce((t, g) => t + g.unidades, 0) || 1 : 1;
   const posEntero = new Map(
@@ -716,8 +726,8 @@ export function getRankingVersiones(f: Filtro, limite = 300): FilaRanking[] {
  *  existen en matriculación (en importación no hacen nada, ver where()). */
 export function hayRecorte(fuente: Fuente, f: Filtro): boolean {
   return !!(
-    f.segmento || f.marca || f.empresa || f.modelo ||
-    (fuente === "matriculacion" && (f.tecnologia || f.version))
+    hay(f.segmento) || hay(f.marca) || f.empresa || f.modelo ||
+    (fuente === "matriculacion" && (hay(f.tecnologia) || f.version))
   );
 }
 
@@ -905,15 +915,16 @@ export function getPorDimension(
 
 /** Matriculacion mensual excluyendo camiones y omnibus, para poder
  *  compararla contra la base de importacion (que es solo livianos). */
-function getSerieMensualSinPesados(anios: number[], marca?: string): PuntoMensual[] {
+function getSerieMensualSinPesados(anios: number[], marca?: readonly string[]): PuntoMensual[] {
   if (!anios.length) return [];
   const db = getDb();
   const cond = [`anio IN (${anios.map(() => "?").join(",")})`,
                 `segmento NOT IN (${SEGMENTOS_PESADOS.map(() => "?").join(",")})`];
   const args: (string | number)[] = [...anios, ...SEGMENTOS_PESADOS];
-  if (marca) {
-    cond.push("marca = ?");
-    args.push(marca);
+  if (hay(marca)) {
+    const c = condicionLista("marca", marca);
+    cond.push(c.sql);
+    args.push(...c.args);
   }
   return db
     .prepare(
@@ -965,8 +976,8 @@ export const SEGMENTOS_PESADOS = ["Camion", "Omnibus"];
  * matriculaciones. Los camiones importados viven en `v_importacion_camion`,
  * que es otra fuente y otro universo.
  */
-export function getBrecha(anios: number[], marca?: string): BrechaMensual[] {
-  const imp = getSerieMensual("importacion", anios, { marca });
+export function getBrecha(anios: number[], marca?: readonly string[]): BrechaMensual[] {
+  const imp = getSerieMensual("importacion", anios, { marca: marca && [...marca] });
   const mat = getSerieMensualSinPesados(anios, marca);
   const clave = (a: number, m: number) => `${a}-${m}`;
   const mapaImp = new Map(imp.map((p) => [clave(p.anio, p.mes), p.unidades]));

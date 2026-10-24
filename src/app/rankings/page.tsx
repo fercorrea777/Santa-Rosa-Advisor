@@ -13,6 +13,8 @@ import {
 import {
   asignarPrecios, fichasDeModelos, type PrecioCandidato,
 } from "@/lib/cadam/bandas";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
+import { hay } from "@/lib/filtro-lista";
 import { getStockPropio } from "@/lib/informes/propios";
 import { getPreciosCompetencia } from "@/lib/informes/precios-competencia";
 import { getI18n } from "@/lib/i18n/servidor";
@@ -25,7 +27,7 @@ export default async function RankingsPage({
 }) {
   const sp = await searchParams;
   const { t, tr, fmt } = await getI18n();
-  const { mesCorto, etiquetaPeriodo, etiquetaCortes } = fmt;
+  const { mesCorto, etiquetaPeriodo, etiquetaCortes, nombreDeSegmento } = fmt;
   const cobertura = getCobertura();
   // Las dos fuentes conviven en pestanas con un solo filtro. Por defecto
   // el periodo llega hasta el ultimo mes que CADAM publico de CUALQUIERA de
@@ -114,9 +116,9 @@ export default async function RankingsPage({
         opciones={[
           // Marca puntual (pedido de Fernando, 15/09/2026): con una marca
           // elegida las pestañas de modelos son la gama de esa marca.
-          { param: "marca", label: t("Marca"), valores: opciones.marcas },
-          { param: "segmento", label: t("Segmento"), valores: opciones.segmentos },
-          { param: "tecnologia", label: t("Tecnología"), valores: [...TECNOLOGIAS] },
+          { param: "marca", label: t("Marca"), valores: opcionesConConteo("matriculacion", "marca", fMat) },
+          { param: "segmento", label: t("Segmento"), valores: opcionesConConteo("matriculacion", "segmento", fMat, nombreDeSegmento) },
+          { param: "tecnologia", label: t("Tecnología"), valores: opcionesConConteo("matriculacion", "tecnologia", fMat, undefined, TECNOLOGIAS) },
           { param: "empresa", label: t("Importador"), valores: opciones.empresas },
         ]}
       />
@@ -245,7 +247,7 @@ export default async function RankingsPage({
                   {t("CADAM todavía no publicó la importación de {mes}: este ranking llega hasta {hasta}.", { mes: mesCorto(f.mesHasta), hasta: mesCorto(fImp.mesHasta) })}
                 </NotaDato>
               )}
-              {f.tecnologia && (
+              {hay(f.tecnologia) && (
                 <NotaDato>
                   {t("El filtro de tecnología solo aplica a matriculación: la base de importación no dice si el vehículo es híbrido o eléctrico.")}
                 </NotaDato>
@@ -263,11 +265,11 @@ export default async function RankingsPage({
  *  no se puede; importador se infiere por marca y se dice cuáles. */
 async function NotasImportacion({
   f, marcasDelImportador,
-}: { f: { anio: number; tecnologia?: string; empresa?: string }; marcasDelImportador: string[] }) {
+}: { f: { anio: number; tecnologia?: string[]; empresa?: string }; marcasDelImportador: string[] }) {
   const { t, tr } = await getI18n();
   return (
     <>
-      {f.tecnologia && (
+      {hay(f.tecnologia) && (
         <NotaDato>
           {t("El filtro de tecnología solo aplica a matriculación: la base de importación no dice si el vehículo es híbrido o eléctrico.")}
         </NotaDato>

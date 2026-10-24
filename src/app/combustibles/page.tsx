@@ -26,7 +26,8 @@ import {
   getTecnologiasImportacion, recortarANev, RESTO_NEV,
 } from "@/lib/cadam/nev";
 import { getMarcasPropiasSet } from "@/lib/cadam/config";
-import { getOpcionesFiltro } from "@/lib/cadam/mercado";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
+import { conAlternado, hay, listaAUrl, listaDeUrl } from "@/lib/filtro-lista";
 import { serieAAnios } from "@/lib/serie";
 import { getI18n } from "@/lib/i18n/servidor";
 import { N_ } from "@/lib/i18n/traducir";
@@ -51,7 +52,7 @@ export default async function CombustiblesPage({
   const sp = await searchParams;
   const i18n = await getI18n();
   const { t, tr, fmt } = i18n;
-  const { formatPct, formatPuntosPct, formatUnidades, etiquetaPeriodo, mesCorto, etiquetaCorte, etiquetaCortes } = fmt;
+  const { formatPct, formatPuntosPct, formatUnidades, etiquetaPeriodo, mesCorto, etiquetaCorte, etiquetaCortes, nombreDeSegmento } = fmt;
   /** Lo que se LEE de un combustible y de la tecnología «por diferencia»: el valor crudo sigue siendo la clave. */
   const combustibleVisible = (c: string) => (COMBUSTIBLES.includes(c) ? t(c) : c);
   const tecnologiaVisible = (v: string) => (v === RESTO_NEV ? t(RESTO_NEV) : v);
@@ -93,8 +94,8 @@ export default async function CombustiblesPage({
       continue;
     }
     const marcas = esImportacion
-      ? getRankingMarcasNev({ ...fNev, tecnologia: tec.valor, marca: undefined })
-      : getRankingMarcas("matriculacion", { ...f, tecnologia: tec.valor, marca: undefined });
+      ? getRankingMarcasNev({ ...fNev, tecnologia: [tec.valor], marca: undefined })
+      : getRankingMarcas("matriculacion", { ...f, tecnologia: [tec.valor], marca: undefined });
     const u = marcas.filter((m) => propias.has(m.marca)).reduce((a, m) => a + m.unidades, 0);
     const total = marcas.reduce((a, m) => a + m.unidades, 0);
     propiasPorTec.set(tec.valor, total ? u / total : 0);
@@ -104,12 +105,17 @@ export default async function CombustiblesPage({
   // lo interesante es ver la adopcion a lo largo de los anios.
   const anios = cobertura[fuente].anios;
   const aniosSerie = esImportacion ? cobNev.anios : anios;
-  const seleccionada = f.tecnologia && abrible(f.tecnologia) ? f.tecnologia : undefined;
-  const serie = seleccionada
+  // Las tecnologías elegidas que la fuente distingue por unidad (en importación
+  // solo las del archivo NEV). El detalle de abajo vale para el conjunto.
+  const abribles = (f.tecnologia ?? []).filter(abrible);
+  const seleccionadas = hay(abribles) ? abribles : undefined;
+  const seleccionada = seleccionadas ? seleccionadas.map(tecnologiaVisible).join(" + ") : undefined;
+  const marcaElegida = hay(f.marca) ? f.marca.join(", ") : "";
+  const serie = seleccionadas
     ? serieAAnios(
         esImportacion
-          ? getSerieMensualNev(aniosSerie, { tecnologia: seleccionada, marca: f.marca })
-          : getSerieMensual("matriculacion", aniosSerie, { tecnologia: seleccionada, marca: f.marca }),
+          ? getSerieMensualNev(aniosSerie, { tecnologia: seleccionadas, marca: f.marca })
+          : getSerieMensual("matriculacion", aniosSerie, { tecnologia: seleccionadas, marca: f.marca }),
         aniosSerie
       )
     : [];
@@ -117,13 +123,13 @@ export default async function CombustiblesPage({
   // marcas sigue entera (con la elegida resaltada) y la de modelos pasa a
   // ser la composición de esa marca. Pedido de Fernando: "al tildar en las
   // marcas me tire cuál es la composición de los modelos".
-  const fTec = { ...fNev, tecnologia: seleccionada };
-  const marcasTec = seleccionada
+  const fTec = { ...fNev, tecnologia: seleccionadas };
+  const marcasTec = seleccionadas
     ? esImportacion
       ? getRankingMarcasNev({ ...fTec, marca: undefined })
       : getRankingMarcas("matriculacion", { ...f, marca: undefined })
     : [];
-  const modelosTec = seleccionada
+  const modelosTec = seleccionadas
     ? esImportacion
       ? getRankingModelosNev(fTec, 100)
       : getRankingModelos("matriculacion", f, 100)
@@ -207,7 +213,6 @@ export default async function CombustiblesPage({
     .filter((tec) => tec.valor === "PHEV")
     .reduce((s, tec) => s + tec.unidades, 0);
 
-  const opciones = getOpcionesFiltro();
 
   return (
     <Pagina>
@@ -230,12 +235,14 @@ export default async function CombustiblesPage({
             anios={anios}
             mesMaximoPorAnio={mesMax}
             opciones={[
-              { param: "marca", label: t("Marca"), valores: opciones.marcas },
-              { param: "segmento", label: t("Segmento"), valores: opciones.segmentos },
+              { param: "marca", label: t("Marca"), valores: opcionesConConteo(fuente, "marca", f) },
+              { param: "segmento", label: t("Segmento"), valores: opcionesConConteo(fuente, "segmento", f, nombreDeSegmento) },
               {
                 param: "tecnologia",
                 label: t("Tecnología"),
-                valores: esImportacion ? TECNOLOGIAS_NEV : [...TECNOLOGIAS],
+                valores: esImportacion
+                  ? TECNOLOGIAS_NEV.map((v) => ({ valor: v, label: v, conteo: tecnologias.find((x) => x.valor === v)?.unidades ?? 0 }))
+                  : opcionesConConteo("matriculacion", "tecnologia", f, undefined, TECNOLOGIAS),
               },
             ]}
           />
@@ -254,9 +261,9 @@ export default async function CombustiblesPage({
               {" "}{tr("El archivo NEV llega hasta <b>{mes}</b>, así que las tecnologías se miden en {periodo}; el combustible, que sale del informe estadístico, sí llega a {hasta}.", { mes: mesCorto(cobNev.ultimo.mes), periodo: periodoTec, hasta: mesCorto(f.mesHasta) })}
             </>
           ) : null}
-          {f.tecnologia && !seleccionada ? (
+          {hay(f.tecnologia) && !seleccionadas ? (
             <>
-              {" "}{tr("La tecnología <b>{tec}</b> no existe en el archivo NEV: solo se puede abrir HEV, PHEV o EV.", { tec: f.tecnologia })}
+              {" "}{tr("La tecnología <b>{tec}</b> no existe en el archivo NEV: solo se puede abrir HEV, PHEV o EV.", { tec: f.tecnologia?.join(", ") ?? "" })}
             </>
           ) : null}
         </NotaDato>
@@ -429,9 +436,9 @@ export default async function CombustiblesPage({
               <>
                 {" "}{t("En importación el combustible es un total del informe estadístico: los filtros de marca, segmento y tecnología no lo tocan y no se abre por marca.")}
               </>
-            ) : f.tecnologia ? (
+            ) : hay(f.tecnologia) ? (
               <>
-                {" "}{tr("El filtro de tecnología <b>{tec}</b> no se aplica a esta sección: el archivo de combustible no trae columna de tecnología, así que los dos cortes no se pueden cruzar fila a fila.", { tec: f.tecnologia })}
+                {" "}{tr("El filtro de tecnología <b>{tec}</b> no se aplica a esta sección: el archivo de combustible no trae columna de tecnología, así que los dos cortes no se pueden cruzar fila a fila.", { tec: f.tecnologia?.join(", ") ?? "" })}
               </>
             ) : null}{" "}
             {t("Cobertura del corte: {desde}–{hasta}.", { desde: cobComb.anios[0], hasta: cobComb.anios.at(-1)! })}
@@ -506,7 +513,7 @@ export default async function CombustiblesPage({
                 scroll={false}
                 className={cn(
                   "flex flex-col gap-1.5 py-3 transition-colors hover:bg-muted/30",
-                  tec.valor === seleccionada && "-mx-3 rounded-md bg-primary/5 px-3"
+                  (seleccionadas?.includes(tec.valor) ?? false) && "-mx-3 rounded-md bg-primary/5 px-3"
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -556,7 +563,7 @@ export default async function CombustiblesPage({
                     key={tec.valor}
                     className={cn(
                       "transition-colors hover:bg-muted/30",
-                      tec.valor === seleccionada && "bg-primary/5"
+                      (seleccionadas?.includes(tec.valor) ?? false) && "bg-primary/5"
                     )}
                   >
                     <TableCell className="font-medium">
@@ -566,7 +573,7 @@ export default async function CombustiblesPage({
                           scroll={false}
                           className={cn(
                             "underline-offset-4 hover:underline",
-                            tec.valor === seleccionada ? "text-primary underline" : "text-foreground"
+                            (seleccionadas?.includes(tec.valor) ?? false) ? "text-primary underline" : "text-foreground"
                           )}
                         >
                           {tecnologiaVisible(tec.valor)}
@@ -605,7 +612,7 @@ export default async function CombustiblesPage({
             <CardHeader>
               <CardTitle>
                 {t("Evolución histórica — {tec} en {fuente} ({desde}–{hasta})", { tec: seleccionada, fuente: etiquetaFuente, desde: aniosSerie[0], hasta: aniosSerie[aniosSerie.length - 1] })}
-                {f.marca ? ` · ${f.marca}` : ""}
+                {marcaElegida ? ` · ${marcaElegida}` : ""}
               </CardTitle>
               <p className="text-xs text-muted-foreground">
                 {t("Una línea por año: dice si esa tecnología está creciendo de verdad o si solo creció el mercado entero.")}
@@ -626,25 +633,25 @@ export default async function CombustiblesPage({
                 <TablaRanking
                   filas={marcasTec}
                   filtrarPor={{ marca: "marca" }}
-                  nombreArchivo={`tecnologia-${seleccionada}-marcas`}
+                  nombreArchivo={`tecnologia-${seleccionadas?.join("+")}-marcas`}
                 />
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
                 <CardTitle>
-                  {f.marca ? t("Modelos de {marca} en {tec}", { marca: f.marca, tec: seleccionada }) : t("Modelos líderes en {tec}", { tec: seleccionada })}
+                  {marcaElegida ? t("Modelos de {marca} en {tec}", { marca: marcaElegida, tec: seleccionada }) : t("Modelos líderes en {tec}", { tec: seleccionada })}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  {f.marca
-                    ? t("La composición de {marca} en esa tecnología: qué modelos, y cuánto pesa cada uno dentro de la marca.", { marca: f.marca })
+                  {marcaElegida
+                    ? t("La composición de {marca} en esa tecnología: qué modelos, y cuánto pesa cada uno dentro de la marca.", { marca: marcaElegida })
                     : t("Los modelos concretos que se venden con esa tecnología: es el nivel al que se arma una respuesta de producto.")}
                 </p>
               </CardHeader>
               <CardContent>
                 <TablaRanking filas={modelosTec} mostrarModelo mostrarSegmento={!esImportacion}
                   filtrarPor={{ marca: "marca" }}
-                  nombreArchivo={`tecnologia-${seleccionada}-modelos${f.marca ? `-${f.marca}` : ""}`} />
+                  nombreArchivo={`tecnologia-${seleccionadas?.join("+")}-modelos${marcaElegida ? `-${marcaElegida.replace(", ", "+")}` : ""}`} />
               </CardContent>
             </Card>
           </div>
@@ -676,17 +683,19 @@ function pctPropias(v: number | null | undefined, fmt: I18n["fmt"]): string {
   return v === null || v === undefined ? "—" : fmt.formatPct(v);
 }
 
-/** URL que activa/desactiva el filtro de tecnología conservando el resto de
- *  los parámetros. Clic en una tecnología ya elegida = la quita; valor
- *  vacío = la quita también. */
+/** URL que activa/desactiva una tecnología en el filtro (que admite varias)
+ *  conservando el resto de los parámetros. Clic en una ya elegida = la saca;
+ *  valor vacío = saca el filtro entero. */
 function hrefToggleTec(sp: SearchParams, valor: string): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) {
     const val = Array.isArray(v) ? v[0] : v;
     if (val) q.set(k, val);
   }
-  if (!valor || q.get("tecnologia") === valor) q.delete("tecnologia");
-  else q.set("tecnologia", valor);
+  // Alterna la pertenencia: la tecnología se suma a las ya elegidas o se saca.
+  const nueva = valor ? listaAUrl(conAlternado(listaDeUrl(q.get("tecnologia")) ?? [], valor)) : null;
+  if (nueva) q.set("tecnologia", nueva);
+  else q.delete("tecnologia");
   const qs = q.toString();
   return qs ? `/combustibles?${qs}` : "/combustibles";
 }

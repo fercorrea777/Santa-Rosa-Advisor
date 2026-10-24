@@ -95,7 +95,9 @@ export function TablaRanking({
   const conMercado = filas.some((f) => f.posicionMercado !== undefined);
 
   // La mecánica de "que el filtro se quede quieto" vive en el hook.
-  const { leer: filtroDe, alternar: alternarFiltro, pendiente } = useFiltroUrl();
+  const { leerLista: filtroDe, alternar: alternarFiltro, pendiente } = useFiltroUrl();
+  /** ¿Esta fila es (una de) las que el filtro de la URL ya tiene? Con marca elegida de a varias, está en la lista. */
+  const esActivo = (param: string | undefined, valor: string | undefined) => !!param && !!valor && filtroDe(param).includes(valor);
 
   const filtradas = React.useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -265,7 +267,7 @@ export function TablaRanking({
                   <Filtrable
                     param={filtrarPor?.marca}
                     valor={f.marca}
-                    activo={filtrarPor?.marca ? filtroDe(filtrarPor.marca) === f.marca : false}
+                    activo={esActivo(filtrarPor?.marca, f.marca)}
                     onToggle={alternarFiltro}
                   />
                 </span>
@@ -281,7 +283,7 @@ export function TablaRanking({
                   <Filtrable
                     param={filtrarPor?.detalle}
                     valor={f.modelo ?? ""}
-                    activo={filtrarPor?.detalle ? filtroDe(filtrarPor.detalle) === f.modelo : false}
+                    activo={esActivo(filtrarPor?.detalle, f.modelo)}
                     onToggle={alternarFiltro}
                   />
                 )}
@@ -352,7 +354,7 @@ export function TablaRanking({
                     <Filtrable
                       param={filtrarPor?.marca}
                       valor={f.marca}
-                      activo={filtrarPor?.marca ? filtroDe(filtrarPor.marca) === f.marca : false}
+                      activo={esActivo(filtrarPor?.marca, f.marca)}
                       onToggle={alternarFiltro}
                     />
                     {f.esPropia && <Badge className="h-5 px-1.5 text-[10px]">{t("propia")}</Badge>}
@@ -363,9 +365,7 @@ export function TablaRanking({
                     <Filtrable
                       param={filtrarPor?.detalle}
                       valor={f.modelo ?? ""}
-                      activo={
-                        filtrarPor?.detalle ? filtroDe(filtrarPor.detalle) === f.modelo : false
-                      }
+                      activo={esActivo(filtrarPor?.detalle, f.modelo)}
                       onToggle={alternarFiltro}
                     />
                   </TableCell>

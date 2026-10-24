@@ -15,6 +15,7 @@ import {
 } from "@/lib/cadam/mercado";
 import { asignarPrecios, fichasDeModelos, type PrecioCandidato } from "@/lib/cadam/bandas";
 import { getMarcasPropiasSet } from "@/lib/cadam/config";
+import { opcionesConConteo } from "@/lib/cadam/opciones-filtro";
 import { getStockPropio } from "@/lib/informes/propios";
 import { getPreciosCompetencia } from "@/lib/informes/precios-competencia";
 import { tokens } from "@/lib/informes/segmento-version";
@@ -81,11 +82,13 @@ export default async function PortafolioPage({
   // Sin marca en la URL, la propia que más vende EN EL PERÍODO: es nuestro
   // tablero y la primera pregunta es cómo está armada nuestra gama. El
   // desplegable ofrece todas, de más a menos unidades.
+  // El portafolio es de UNA marca: si la URL trae varias (venían elegidas de otra
+  // pantalla), se usa la primera que exista.
   const marca =
-    (f.marca && opciones.marcas.includes(f.marca) ? f.marca : undefined) ??
+    f.marca?.find((m) => opciones.marcas.includes(m)) ??
     getRankingMarcas(principal, { ...fPrin, marca: undefined }).find((m) => m.esPropia)?.marca ??
     opciones.marcas[0];
-  const conMarca = (x: typeof f) => ({ ...x, marca, modelo: undefined, version: undefined });
+  const conMarca = (x: typeof f) => ({ ...x, marca: [marca], modelo: undefined, version: undefined });
   const fmPrin = conMarca(fPrin);
   const fmSec = conMarca(fSec);
 
@@ -234,7 +237,7 @@ export default async function PortafolioPage({
             pegajoso={false}
             anios={cobertura[principal].anios}
             mesMaximoPorAnio={mesMax}
-            opciones={[{ param: "marca", label: t("Marca"), valores: opciones.marcas }]}
+            opciones={[{ param: "marca", label: t("Marca"), valores: opcionesConConteo(principal, "marca", { ...fPrin, marca: [marca] }), unico: true }]}
           />
         </div>
       </div>

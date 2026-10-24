@@ -30,8 +30,8 @@ export function BarrasFiltroChart({
   const { t, fmt } = useI18n();
   const { formatUnidades, nombreDeSegmento } = fmt;
   const theme = useChartTheme();
-  const { leer, alternar } = useFiltroUrl();
-  const activo = leer(param);
+  const { leerLista, alternar } = useFiltroUrl();
+  const activos = leerLista(param);
   /** Lo que se LEE: el valor crudo (CAMION…) sigue siendo la clave del filtro; el inglés traduce el segmento y el castellano lo deja como llega. */
   const nombreVisible = (n: string) => (param === "segmento" && fmt.idioma === "en" ? nombreDeSegmento(n) : n);
 
@@ -51,7 +51,7 @@ export function BarrasFiltroChart({
       trigger: "item",
       formatter: (p: { name: string; value: number }) =>
         `${nombreVisible(p.name)}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")}<br/>` +
-        `<span style="font-size:11px;opacity:.75">${activo === p.name ? t("Clic para quitar el filtro") : t("Clic para filtrar")}</span>`,
+        `<span style="font-size:11px;opacity:.75">${activos.includes(p.name) ? t("Clic para quitar el filtro") : t("Clic para filtrar")}</span>`,
     },
     xAxis: {
       type: "value",
@@ -74,7 +74,7 @@ export function BarrasFiltroChart({
           // Degradado horizontal en las barras vivas: cuerpo pleno que se
           // enciende hacia la punta. Las filtradas-fuera quedan en gris plano.
           color: (p: { name: string }) =>
-            !activo || p.name === activo
+            !activos.length || activos.includes(p.name)
               ? {
                   type: "linear" as const,
                   x: 0, y: 0, x2: 1, y2: 0,

@@ -94,7 +94,7 @@ export function TarjetaTreemap(p: PropsTreemap) {
   const [raiz, visto] = useEntrada();
   const montado = useMontado(visto);
   const reducido = useMenosMovimiento();
-  const { leer, alternar } = useFiltroUrl();
+  const { leerLista, alternar } = useFiltroUrl();
   const [periodo, setPeriodo] = React.useState(0);
   const [ref, { w: W, h: H }] = useTamano();
   const etiquetaFuente = p.fuente === "importacion" ? t("importaciones") : t("matriculaciones");
@@ -187,7 +187,7 @@ export function TarjetaTreemap(p: PropsTreemap) {
           const verNombre = ancho >= 78 && alto >= 44;
           const verLogo = !esOtras && ancho >= 118 && alto >= 78;
           const nombre = esOtras ? t("Otras marcas") : nombreDeMarca(r.item.marca);
-          const activa = !esOtras && leer("marca") === r.item.marca;
+          const activa = !esOtras && leerLista("marca").includes(r.item.marca);
           const mostrar = (x: number, y: number) =>
             tip.mostrar(x, y, {
               titulo: `${periodos[periodo].detalle} · ${esOtras ? t("Otros grupos") : nombreDeGrupo(r.item.grupo)}`,

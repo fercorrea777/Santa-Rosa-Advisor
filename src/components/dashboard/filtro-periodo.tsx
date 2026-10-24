@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { DesplegableFiltro, type ValorDesplegable } from "@/components/dashboard/desplegable-filtro";
 import { QuitarFiltros } from "@/components/dashboard/quitar-filtros";
 import { DURACION, SUAVE_BEZIER } from "@/lib/movimiento";
+import { esFiltroMultiple } from "@/lib/filtro-lista";
 import { useFiltroUrl } from "@/lib/filtro-url";
 import { useI18n } from "@/lib/i18n/cliente";
 import { N_ } from "@/lib/i18n/traducir";
@@ -22,8 +24,14 @@ export interface OpcionFiltro {
   param: string;
   label: string;
   /** Un texto por opción, o {valor, label} cuando lo que va a la URL no es
-   *  lo que se lee ("2026-09" → "Septiembre 2026"). */
-  valores: (string | { valor: string; label: string })[];
+   *  lo que se lee ("2026-09" → "Septiembre 2026"). `conteo` (unidades de esa
+   *  opción con lo que dejan los otros filtros) solo lo muestran los
+   *  desplegables de casillas: marca, segmento y tecnología. */
+  valores: (string | ValorDesplegable)[];
+  /** Marca, segmento y tecnología dejan elegir VARIAS opciones a la vez. Con
+   *  `unico` eligen una sola (se ve igual): para las pantallas cuyo dato no
+   *  sabe de varios valores, como el portafolio de UNA marca. */
+  unico?: boolean;
 }
 
 /**
@@ -135,26 +143,34 @@ export function FiltroPeriodo({
       </Campo>
       </>)}
 
-      {opciones.map((o) => (
-        <Campo key={o.param} label={o.label}>
-          <select
-            className={selectCls}
-            value={leer(o.param) ?? "todos"}
-            onChange={(e) => setParams({ [o.param]: e.target.value })}
-          >
-            <option value="todos">{t("Todos")}</option>
-            {o.valores.map((v) => {
-              const valor = typeof v === "string" ? v : v.valor;
-              const label = typeof v === "string"
-                // Los segmentos llegan sin tilde de CADAM (CAMION): se leen
-                // con ella, el valor que viaja a la URL no cambia.
-                ? (o.param === "segmento" ? nombreDeSegmento(v) : v)
-                : v.label;
-              return <option key={valor} value={valor}>{label}</option>;
-            })}
-          </select>
-        </Campo>
-      ))}
+      {opciones.map((o) => {
+        // Los segmentos llegan sin tilde de CADAM (CAMION): se leen con ella,
+        // el valor que viaja a la URL no cambia.
+        const lista: ValorDesplegable[] = o.valores.map((v) =>
+          typeof v === "string" ? { valor: v, label: o.param === "segmento" ? nombreDeSegmento(v) : v } : v
+        );
+        if (esFiltroMultiple(o.param)) {
+          return (
+            <CampoSuelto key={o.param} label={o.label}>
+              <DesplegableFiltro param={o.param} label={o.label} valores={lista} multiple={!o.unico} />
+            </CampoSuelto>
+          );
+        }
+        return (
+          <Campo key={o.param} label={o.label}>
+            <select
+              className={selectCls}
+              value={leer(o.param) ?? "todos"}
+              onChange={(e) => setParams({ [o.param]: e.target.value })}
+            >
+              <option value="todos">{t("Todos")}</option>
+              {lista.map((v) => (
+                <option key={v.valor} value={v.valor}>{v.label}</option>
+              ))}
+            </select>
+          </Campo>
+        );
+      })}
 
       {/* Filtros aplicados haciendo clic en un grafico o en una fila del
           ranking: no tienen desplegable propio, asi que se muestran aca
@@ -185,7 +201,7 @@ export function FiltroPeriodo({
               className="inline-flex h-8 items-center gap-1.5 self-end rounded-md border border-primary/40 bg-primary/10 px-2.5 text-xs"
             >
               <span className="text-muted-foreground">{t(label)}:</span>
-              <span className="font-medium">{valor}</span>
+              <span className="font-medium">{valor.split(",").join(", ")}</span>
               <span aria-hidden="true" className="opacity-70">✕</span>
             </motion.button>
           );
@@ -198,6 +214,20 @@ export function FiltroPeriodo({
 }
 
 const selectCls = "input-base";
+
+/** El campo cuyo control NO es un input nativo (el desplegable de casillas): va en
+ *  un div y no en un <label>, que enviaría el clic del rótulo a la primera
+ *  casilla de adentro. */
+function CampoSuelto({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
 
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
   return (
