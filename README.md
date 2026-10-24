@@ -33,11 +33,15 @@ npm run dev
 
 La app lee la base SQLite incluida en `data/cadam.db`.
 
-Para el Copiloto hace falta una clave de Anthropic en `.env.local`:
+Para el Copiloto y el globito flotante hace falta una clave de Anthropic en
+`.env.local` (contestan con Claude Haiku 5.5):
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
 ```
+
+Sin esa clave el Copiloto cae a Gemma en el Ollama del servidor
+(`COPILOTO_PROVEEDOR=ollama` lo elige a propósito). Ver `.env.example`.
 
 ## Desplegar en Vercel
 

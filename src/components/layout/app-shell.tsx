@@ -10,6 +10,7 @@ import { SelectorIdioma } from "@/components/layout/selector-idioma";
 import { useI18n } from "@/lib/i18n/cliente";
 import { MenuLateral } from "@/components/layout/menu-lateral";
 import { PaletaComandos } from "@/components/layout/paleta-comandos";
+import { GlobitoFlotante } from "@/components/copiloto/globito-flotante";
 import { Avatar } from "@/components/perfil/avatar";
 import { IconBuscar } from "@/components/icons";
 import type { PerfilVisible } from "@/lib/auth/perfil";
@@ -79,6 +80,10 @@ export function AppShell({
   const esAcceso =
     pathname === "/entrar" || pathname.startsWith("/entrar/") || pathname === "/restablecer";
   const conMarco = !esAcceso && !embebido;
+  // El globito flotante acompaña todas las pantallas con marco, menos el Copiloto
+  // de pantalla completa, donde ya está la charla entera (y donde esa pantalla
+  // ocupa todo el alto: no le sirve el aire de abajo que se le deja al globito).
+  const enCopiloto = pathname === "/copiloto" || pathname.startsWith("/copiloto/");
 
   // Cajón móvil (guía "navigation-drawer" de modern-web-guidance): Escape
   // lo cierra, el foco entra al abrirlo y vuelve al botón al cerrarlo, y
@@ -287,7 +292,15 @@ export function AppShell({
             trae el suyo (confirmado: 0px de gap real entre el header y el
             H1, medido en vivo — no era percepción). Vive acá para que las
             pantallas lo hereden parejo en vez de repetirlo en cada una. */}
-        <main id="contenido" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">{children}</main>
+        {/* `pb-24`: el aire de abajo que deja libre la esquina del globito
+            flotante, para que la última fila de una tabla no quede tapada. */}
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className={cn("min-w-0 flex-1 p-4 outline-none md:p-6", !enCopiloto && "pb-24 md:pb-24")}
+        >
+          {children}
+        </main>
       </div>
 
       <PaletaComandos
@@ -296,6 +309,7 @@ export function AppShell({
         esAdmin={esAdmin}
         conCuenta={!!perfil && !perfil.emergencia}
       />
+      <GlobitoFlotante oculto={enCopiloto} />
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getDb } from "@/lib/cadam/db";
-import { armarSystemPrompt } from "@/lib/cadam/copiloto-contexto";
+import { armarBloquePantalla, armarSystemPrompt } from "@/lib/cadam/copiloto-contexto";
+import { leerSesion, NOMBRE_COOKIE } from "@/lib/auth/sesion";
+import { anotarFallo, bloqueadoPor, ipDe } from "@/lib/auth/freno";
+import {
+  ErrorModelo, hayClaveAnthropic, MODELO_CLAUDE, responderConClaude,
+} from "@/lib/copiloto/claude";
 import { getInformesPorSemana, getInformesRecientes } from "@/lib/informes/db";
 import {
   getDocumentoConocimiento, getIndiceConocimiento,
@@ -22,19 +28,23 @@ import type { T } from "@/lib/i18n/traducir";
 /**
  * Copiloto de inteligencia comercial.
  *
- * PROVEEDOR: Gemma 4 sobre el Ollama del propio servidor, NO la API de
- * Anthropic (cambio del 02/09/2026). El motivo inmediato fue que la
- * ANTHROPIC_API_KEY de produccion tenia un placeholder de Ollama pegado
- * encima y el Copiloto llevaba dias respondiendo "clave no valida" a todo.
- * El motivo de fondo es que el modelo corre en la casa y no se paga por
- * pregunta. Ver src/lib/copiloto/ollama.ts para los limites medidos.
+ * PROVEEDOR: desde el 24/10/2026 la API de Anthropic con Claude Haiku 5.5
+ * (src/lib/copiloto/claude.ts), por pedido de Croman: «usemos el API de Haiku
+ * para responder en el Copiloto y en el globito». Entre el 02/09 y esa fecha
+ * corrio Gemma 4 sobre el Ollama del propio servidor (src/lib/copiloto/
+ * ollama.ts, con los limites medidos de la placa), que sigue disponible:
+ * `COPILOTO_PROVEEDOR=ollama` lo vuelve a elegir sin tocar codigo, y sin
+ * ANTHROPIC_API_KEY en el entorno cae solo a Ollama. El Copiloto de pantalla
+ * completa y el globito flotante (components/copiloto/globito-flotante.tsx)
+ * son dos caras del mismo endpoint: el globito manda `modo: "globito"` y la
+ * pantalla que mira la persona, y recibe respuestas mas cortas.
  *
- * SE PERDIERON web_search, web_fetch y code_execution: son tools SERVIDAS
- * por Anthropic, no del modelo, y Ollama no tiene equivalente. Quedan las
- * cuatro locales, que son las que leen nuestros datos — y desde el
- * 15/09/2026 dos mas, tambien locales, que las reemplazan: buscar_en_internet
- * y leer_pagina (src/lib/copiloto/web.ts). Croman: "si no encuentra lo que
- * se le pregunte que pueda buscar en internet".
+ * Las herramientas son SIEMPRE las locales, con cualquier proveedor: web_search,
+ * web_fetch y code_execution son tools SERVIDAS por Anthropic y no se usan,
+ * para que el Copiloto se comporte igual con Haiku que con Gemma. Las que leen
+ * nuestros datos son locales; y desde el 15/09/2026 buscar_en_internet y
+ * leer_pagina (src/lib/copiloto/web.ts) reemplazan a las de Anthropic. Croman:
+ * "si no encuentra lo que se le pregunte que pueda buscar en internet".
  *
  * El modelo responde preguntas en lenguaje natural con estas fuentes:
  * - consultar_base: SQL de solo lectura sobre la MISMA base SQLite que
@@ -512,6 +522,45 @@ interface TurnoCliente {
   content: string;
 }
 
+/** `copiloto` es la pantalla completa; `globito` es el panel flotante, que manda
+ *  la pantalla que mira la persona y recibe respuestas mas cortas. */
+type Modo = "copiloto" | "globito";
+
+/** Pasos maximos del bucle de herramientas por pregunta. El globito, que tiene
+ *  que contestar rapido y corto, se queda con menos. */
+const MAX_PASOS = 8;
+const MAX_PASOS_GLOBITO = 6;
+/** Tope de respuesta (incluye el razonamiento del modelo). */
+const MAX_TOKENS = 6000;
+const MAX_TOKENS_GLOBITO = 3000;
+
+/** Cuantas preguntas por persona en la ventana. El Copiloto y el globito cuentan
+ *  juntos. Con Anthropic cada pregunta cuesta plata: este tope no es para
+ *  molestar a quien trabaja, es para que un bucle roto en un navegador no
+ *  gaste la cuenta entera. */
+const PREGUNTAS_POR_VENTANA = 40;
+const VENTANA_MS = 10 * 60_000;
+const ESPERA_MS = 2 * 60_000;
+
+/** Quien pregunta, para contar sus preguntas: la persona con cuenta, o la IP si
+ *  entro con la clave compartida o el tablero esta abierto. */
+async function quienPregunta(request: Request): Promise<string> {
+  const clave = process.env.ADVISOR_CLAVE ?? "";
+  const jar = await cookies();
+  const sesion = clave ? leerSesion(jar.get(NOMBRE_COOKIE)?.value, clave) : null;
+  return sesion?.tipo === "usuario" ? `copiloto:usuario:${sesion.id}` : `copiloto:ip:${ipDe(request.headers)}`;
+}
+
+/** Que modelo contesta. `COPILOTO_PROVEEDOR` manda ("claude" | "ollama"); sin el,
+ *  Claude si hay clave de Anthropic y Gemma si no (un entorno de desarrollo sin
+ *  clave sigue andando). */
+function proveedorCopiloto(): "claude" | "ollama" {
+  const forzado = process.env.COPILOTO_PROVEEDOR?.trim().toLowerCase();
+  if (forzado === "ollama") return "ollama";
+  if (forzado === "claude" || forzado === "anthropic") return "claude";
+  return hayClaveAnthropic() ? "claude" : "ollama";
+}
+
 export async function POST(request: Request) {
   // El idioma de quien pregunta (cookie advisor_idioma): lo que se le muestra a la
   // persona (errores, fuentes, el cierre del modelo) sale en su idioma. El prompt y
@@ -519,6 +568,8 @@ export async function POST(request: Request) {
   const i18n = await getI18n();
   const { t } = i18n;
   let turnos: TurnoCliente[];
+  let modo: Modo = "copiloto";
+  const pantalla: { ruta?: string; titulo?: string } = {};
   try {
     const body = await request.json();
     turnos = (body?.mensajes ?? []) as TurnoCliente[];
@@ -535,12 +586,33 @@ export async function POST(request: Request) {
     ) {
       throw new Error("formato");
     }
+    // El globito flotante avisa que es el y donde esta la persona; el Copiloto de
+    // pantalla completa no manda nada de esto y se comporta como siempre. La ruta
+    // solo cuenta si es una ruta de la app (empieza con «/», no con «//»):
+    // se usa para ubicar al modelo, nunca se sigue ni se abre.
+    if (body?.modo === "globito") modo = "globito";
+    const contexto = body?.contexto;
+    if (contexto && typeof contexto === "object") {
+      if (typeof contexto.ruta === "string" && /^\/(?!\/)/.test(contexto.ruta)) pantalla.ruta = contexto.ruta;
+      if (typeof contexto.titulo === "string") pantalla.titulo = contexto.titulo;
+    }
   } catch {
     return NextResponse.json(
       { error: t("Cuerpo inválido: se espera { mensajes: [{role, content}] }.") },
       { status: 400 }
     );
   }
+
+  // El freno va ANTES de gastar nada: ni el indice de Hermes, ni el modelo.
+  const quien = await quienPregunta(request);
+  const espera = bloqueadoPor(quien);
+  if (espera) {
+    return NextResponse.json(
+      { error: t("Hiciste muchas preguntas seguidas. Esperá {segundos} segundos y seguí.", { segundos: espera }) },
+      { status: 429, headers: { "Retry-After": String(espera) } }
+    );
+  }
+  anotarFallo(quien, { max: PREGUNTAS_POR_VENTANA, esperaMs: ESPERA_MS, ventanaMs: VENTANA_MS });
 
   try {
     // El indice de Hermes VIAJA EN EL PROMPT (ver copiloto-contexto.ts): sin
@@ -556,27 +628,68 @@ export async function POST(request: Request) {
     }
 
     const { herramientas, fuentes } = crearHerramientas(t);
+    // `conWeb: true` desde el 15/09/2026: buscar_en_internet y leer_pagina son
+    // herramientas locales (no las de Anthropic), asi que el prompt puede
+    // prometerlas. Con el tablero en ingles, el prompt termina con la orden de
+    // contestar en ingles.
+    const system = armarSystemPrompt({ conWeb: true, conocimiento, i18n });
+    // Lo que cambia con cada pedido (pantalla, formato breve) va aparte del
+    // prompt base: ver armarBloquePantalla.
+    const extra = armarBloquePantalla({
+      ruta: pantalla.ruta,
+      titulo: pantalla.titulo,
+      breve: modo === "globito",
+      idioma: i18n.idioma,
+    });
+    const historial = turnos.slice(-MAX_TURNOS);
+    const globito = modo === "globito";
+    const inicio = Date.now();
+
+    if (proveedorCopiloto() === "claude") {
+      const r = await responderConClaude({
+        system,
+        extra,
+        turnos: historial,
+        herramientas,
+        t,
+        maxTokens: globito ? MAX_TOKENS_GLOBITO : MAX_TOKENS,
+        maxIteraciones: globito ? MAX_PASOS_GLOBITO : MAX_PASOS,
+      });
+      // El costo de cada pregunta queda en el log del contenedor: cuantos
+      // tokens y cuanto salio de la cache (que se paga a una fraccion).
+      console.info("Copiloto/claude", JSON.stringify({
+        modelo: MODELO_CLAUDE, modo, ms: Date.now() - inicio, ...r.uso,
+        herramientas: [...new Set(r.herramientasUsadas)],
+      }));
+      return NextResponse.json({
+        respuesta: r.respuesta,
+        // De donde salio. Se muestra debajo de la respuesta: una cifra sin
+        // procedencia no sirve para decidir, y el que pregunta no tiene forma
+        // de saber si el modelo miro los datos o los invento.
+        fuentes,
+        truncada: r.truncada,
+        modelo: MODELO_CLAUDE,
+      });
+    }
+
     const r = await responderConGemma({
-      // `conWeb: true` desde el 15/09/2026: buscar_en_internet y leer_pagina
-      // son herramientas locales (no las de Anthropic), asi que el prompt
-      // puede prometerlas. Siguen sin existir code_execution ni web_search
-      // de Anthropic.
-      // Con el tablero en ingles, el prompt termina con la orden de contestar en ingles.
-      system: armarSystemPrompt({ conWeb: true, conocimiento, i18n }),
-      turnos: turnos.slice(-MAX_TURNOS),
+      system: extra ? `${system}\n\n${extra}` : system,
+      turnos: historial,
       herramientas,
       t,
     });
     return NextResponse.json({
       respuesta: r.respuesta,
-      // De donde salio. Se muestra debajo de la respuesta: una cifra sin
-      // procedencia no sirve para decidir, y el que pregunta no tiene forma
-      // de saber si el modelo miro los datos o los invento.
       fuentes,
       truncada: r.truncada,
       modelo: modeloCopiloto(),
     });
   } catch (e) {
+    // Un error de la API de Anthropic ya viene convertido en algo que se le
+    // puede mostrar a la persona (claude.ts), con el HTTP que corresponde.
+    if (e instanceof ErrorModelo) {
+      return NextResponse.json({ error: e.message }, { status: e.estado });
+    }
     console.error("POST /api/copiloto:", e);
     return NextResponse.json(
       { error: t("El copiloto falló: {mensaje}", { mensaje: (e as Error).message }) },

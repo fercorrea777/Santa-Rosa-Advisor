@@ -7,12 +7,18 @@ import { getCobertura } from "@/lib/cadam/mercado";
 import { getI18n } from "@/lib/i18n/servidor";
 
 /**
- * Ya NO se pide ANTHROPIC_API_KEY. El Copiloto corre sobre Gemma en el Ollama
- * del propio servidor (02/09/2026) y no necesita ninguna clave; el cartel de
- * "falta configurar ANTHROPIC_API_KEY" habria bloqueado la pantalla entera el
- * dia que esa variable se saque de produccion, con el modelo funcionando
- * perfecto al lado. Si el modelo no responde, el error llega por el chat, que
- * es donde se puede leer el motivo real.
+ * Esta pantalla NO pide ni avisa de ninguna clave: no hay cartel de "falta
+ * configurar ANTHROPIC_API_KEY". Cuando el Copiloto corria sobre Gemma (02/09/
+ * 2026) ese cartel habria bloqueado la pantalla entera con el modelo
+ * funcionando perfecto al lado, y desde el 24/10/2026, que contesta Claude Haiku
+ * por la API de Anthropic, tampoco hace falta: si el modelo no responde (clave
+ * mala, sin credito, saturado) el error llega por el chat, que es donde se puede
+ * leer el motivo real, en el idioma de quien pregunta. Que modelo contesta lo
+ * decide /api/copiloto (ver su cabecera).
+ *
+ * El globito flotante (components/copiloto/globito-flotante.tsx) es la misma
+ * charla en una esquina de cada pantalla; «Seguir en el Copiloto» le pasa a esta
+ * pantalla la conversacion que se empezo ahi.
  */
 export default async function CopilotoPage() {
   const { t, fmt } = await getI18n();

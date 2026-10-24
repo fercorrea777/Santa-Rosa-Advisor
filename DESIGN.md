@@ -287,6 +287,36 @@ información.
 **Favicon**: el monograma del logo de Santa Rosa (`icon.svg`, `favicon.ico` de
 16/32/48 px y `apple-icon.png`), navy sobre blanco.
 
+## El asistente flotante (el globito en cada pantalla)
+
+`components/copiloto/globito-flotante.tsx`, montado en `AppShell`: el globito,
+64 px, flota en la esquina de abajo a la derecha de TODAS las pantallas con marco
+(no en el acceso, no embebido, no en `/copiloto`, que ya es la charla entera). Es
+la mascota de siempre convertida en botón: sigue el puntero con la mirada, se pone
+atento con el mouse o al escribirle, piensa mientras consulta, salta cuando
+contesta y se sacude si falla. Un clic abre un panel de 25 rem (en el celular, casi
+toda la pantalla, entre la barra de marca y el botón); un saludo («¿Te ayudo con los
+datos?») aparece una sola vez por sesión, solo en escritorio.
+
+- **Contesta con Claude Haiku** por `/api/copiloto` (`modo: "globito"`), igual que el
+  Copiloto. Manda la pantalla en que está la persona (la ruta con sus filtros y el
+  `h1`) para que «esto» y «acá» quieran decir algo, y recibe respuestas cortas.
+  Fuentes citadas abajo de cada respuesta, como en el Copiloto.
+- **La charla vive en el marco**: sobrevive a cambiar de pantalla (el estado no se
+  desmonta) y a recargar (sessionStorage, por pestaña). «Nueva conversación» la
+  vacía; «Seguir en el Copiloto» se la pasa a la pantalla completa, una sola vez.
+- **Accesibilidad**: el globito es decorativo (`aria-hidden`); lo operable es el
+  botón que lo envuelve (`aria-expanded`, `aria-controls`). El panel es un diálogo
+  NO modal (la página de atrás sigue usable), sin `<header>` adentro (contaría como
+  un segundo landmark banner), con Escape para cerrar y el foco de vuelta al botón.
+  Un punto en el botón avisa de una respuesta que llegó con el panel cerrado, y un
+  `role="status"` lo anuncia. Con `prefers-reduced-motion` no flota ni salta.
+- **Aire de abajo**: `main` lleva `pb-24` en todas las pantallas menos el Copiloto,
+  para que la esquina del globito no tape la última fila de una tabla.
+- **Cuesta plata** (API de Anthropic): hay un freno de 40 preguntas por persona cada
+  10 minutos (`/api/copiloto`, compartido con el Copiloto) y el costo de cada
+  pregunta queda en el log del contenedor (`Copiloto/claude`, con tokens y caché).
+
 ## Prohibiciones que este proyecto respeta
 
 - **Nada de franjas de color al costado** de tarjetas, filas o avisos. La

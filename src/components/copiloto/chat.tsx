@@ -9,6 +9,7 @@ import { Globito, type EstadoGlobito, type MiradaGlobito } from "@/components/ui
 import { IconCopiloto } from "@/components/icons";
 import { useCampoConFoco } from "@/lib/foco-campo";
 import { useI18n } from "@/lib/i18n/cliente";
+import { CLAVE_TRASPASO, useConversacion, type Turno } from "@/components/copiloto/use-conversacion";
 
 /** Variantes del estado vacío: el padre escalona y cada bloque sube. */
 const ENTRADA = {
@@ -16,25 +17,21 @@ const ENTRADA = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: SUAVE_BEZIER } },
 };
 
-interface Turno {
-  role: "user" | "assistant";
-  content: string;
-  /** Fuentes que el copiloto abrió para esa respuesta. Solo en las del
-   *  asistente, y solo hacia adelante: los turnos viejos no las tienen. */
-  fuentes?: string[];
-}
-
 /**
- * Chat del copiloto. El historial vive en el cliente (no se persiste):
- * cada pregunta manda la conversacion completa a /api/copiloto, que
- * consulta la base y devuelve la respuesta final.
+ * Chat del copiloto. El historial vive en el cliente (no se persiste en el
+ * servidor): cada pregunta manda la conversacion completa a /api/copiloto, que
+ * consulta la base y devuelve la respuesta final. La logica de la charla es la
+ * misma del globito flotante (`useConversacion`); lo unico propio de esta
+ * pantalla es que puede retomar la charla que el globito le traspasa («Seguir
+ * en el Copiloto»).
  */
 export function ChatCopiloto({ sugerencias }: { sugerencias: string[] }) {
   const { t, tr } = useI18n();
-  const [turnos, setTurnos] = React.useState<Turno[]>([]);
+  const { turnos, cargando, error, enviar: preguntarAlModelo } = useConversacion({
+    modo: "copiloto",
+    traspasoDe: CLAVE_TRASPASO,
+  });
   const [texto, setTexto] = React.useState("");
-  const [cargando, setCargando] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const finRef = React.useRef<HTMLDivElement>(null);
   const escribiendo = useCampoConFoco() === "pregunta";
 
@@ -42,46 +39,10 @@ export function ChatCopiloto({ sugerencias }: { sugerencias: string[] }) {
     finRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turnos, cargando]);
 
-  const enviar = async (pregunta: string) => {
-    const limpia = pregunta.trim();
-    if (!limpia || cargando) return;
-    setError(null);
+  const enviar = (pregunta: string) => {
+    if (!pregunta.trim() || cargando) return;
     setTexto("");
-    const nuevos: Turno[] = [...turnos, { role: "user", content: limpia }];
-    setTurnos(nuevos);
-    setCargando(true);
-    try {
-      const res = await fetch("/api/copiloto", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Solo role y content: `fuentes` es nuestro, el modelo no lo pidió y
-        // mandárselo de vuelta sería ensuciarle el historial.
-        body: JSON.stringify({
-          mensajes: nuevos.map((turno) => ({ role: turno.role, content: turno.content })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? t("Error {status}", { status: res.status }));
-        // La pregunta queda en el historial para poder reintentar.
-        return;
-      }
-      setTurnos([
-        ...nuevos,
-        {
-          role: "assistant",
-          content: data.respuesta,
-          fuentes: Array.isArray(data.fuentes) ? data.fuentes : undefined,
-        },
-      ]);
-      if (data.truncada) {
-        setError(t("La respuesta se cortó por longitud. Pedí el detalle en partes."));
-      }
-    } catch {
-      setError(t("No se pudo contactar al servidor. ¿Sigue corriendo la app?"));
-    } finally {
-      setCargando(false);
-    }
+    void preguntarAlModelo(pregunta);
   };
 
   const vacio = turnos.length === 0;
@@ -157,32 +118,7 @@ export function ChatCopiloto({ sugerencias }: { sugerencias: string[] }) {
           {turnos.map((turno, i) => (
             <Mensaje key={i} turno={turno} />
           ))}
-          <AnimatePresence>
-            {cargando && (
-              <motion.div
-                key="consultando"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: DURACION.corta * 0.7 }}
-                className="flex items-center gap-2.5 text-sm text-muted-foreground"
-              >
-                <Globito
-                  estado="pensando"
-                  mirada={{ x: 0.55, y: -0.8 }}
-                  tamano={28}
-                  flotar={false}
-                  seguirPuntero={false}
-                />
-                <span className="inline-flex gap-1">
-                  <span className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.2s]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.1s]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-current" />
-                </span>
-                {t("Consultando")}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <AnimatePresence>{cargando && <Consultando key="consultando" />}</AnimatePresence>
           <div ref={finRef} />
         </div>
       </div>
@@ -293,7 +229,36 @@ function InputBar({
   );
 }
 
-function Mensaje({ turno }: { turno: Turno }) {
+/** «Consultando…»: la carita piensa mientras el modelo busca. Lo usan el chat de
+ *  pantalla completa y el panel del globito flotante. */
+export function Consultando() {
+  const { t } = useI18n();
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: DURACION.corta * 0.7 }}
+      className="flex items-center gap-2.5 text-sm text-muted-foreground"
+    >
+      <Globito
+        estado="pensando"
+        mirada={{ x: 0.55, y: -0.8 }}
+        tamano={28}
+        flotar={false}
+        seguirPuntero={false}
+      />
+      <span className="inline-flex gap-1">
+        <span className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.2s]" />
+        <span className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.1s]" />
+        <span className="size-1.5 animate-bounce rounded-full bg-current" />
+      </span>
+      {t("Consultando")}
+    </motion.div>
+  );
+}
+
+export function Mensaje({ turno }: { turno: Turno }) {
   const { t } = useI18n();
   const esUsuario = turno.role === "user";
   return (
