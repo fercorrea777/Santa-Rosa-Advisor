@@ -106,11 +106,22 @@ export function Globito({
   const parpadeo = useMotionValue(1);
 
   // Mirar al puntero (salvo que alguien le diga adónde mirar).
+  //
+  // Se calcula UNA vez por cuadro y no en cada `pointermove`: desde que el globito
+  // flota en todas las pantallas (24/10/2026), este oyente vive sobre tableros con
+  // gráficos y tablas grandes, y `getBoundingClientRect` obliga a recalcular el
+  // diseño si hay algo sucio. Los mouse de alta frecuencia mandan más de cien
+  // eventos por segundo; al ojo le alcanza con uno por cuadro.
   React.useEffect(() => {
     if (reducido || !seguirPuntero || mirada) return;
-    const alMover = (e: PointerEvent) => {
+    let ultimo: PointerEvent | null = null;
+    let cuadro = 0;
+    const mirar = () => {
+      cuadro = 0;
+      const e = ultimo;
+      ultimo = null;
       const caja = raiz.current?.getBoundingClientRect();
-      if (!caja) return;
+      if (!e || !caja) return;
       const dx = e.clientX - (caja.left + caja.width / 2);
       const dy = e.clientY - (caja.top + caja.height / 2);
       const d = Math.hypot(dx, dy) || 1;
@@ -119,7 +130,12 @@ export function Globito({
       gx.set((dx / d) * fuerza * ALCANCE_X);
       gy.set((dy / d) * fuerza * ALCANCE_Y);
     };
+    const alMover = (e: PointerEvent) => {
+      ultimo = e;
+      if (!cuadro) cuadro = window.requestAnimationFrame(mirar);
+    };
     const alSalir = () => {
+      ultimo = null;
       gx.set(0);
       gy.set(0);
     };
@@ -128,6 +144,7 @@ export function Globito({
     return () => {
       window.removeEventListener("pointermove", alMover);
       document.documentElement.removeEventListener("pointerleave", alSalir);
+      if (cuadro) window.cancelAnimationFrame(cuadro);
     };
   }, [reducido, seguirPuntero, mirada, gx, gy]);
 
