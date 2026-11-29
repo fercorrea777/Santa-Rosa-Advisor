@@ -1,0 +1,135 @@
+/** Frases en inglés: la carga web de CADAM (/cargas/subir y /api/cargas) y lo que cambió en «Estado de los datos».
+ *  Clave = el texto en castellano tal cual está en el código. */
+const EN: Record<string, string> = {
+  // --- src/app/cargas/page.tsx
+  "Subir archivos de CADAM": "Upload CADAM files",
+  "Un administrador lo sube desde «Subir archivos de CADAM»": "An administrator uploads it from “Upload CADAM files”",
+  "<b>CADAM.</b> En «Subir archivos de CADAM» se eligen los Excel del mes; el servidor los revisa, muestra qué cambia y, al publicar, el tablero los toma al instante. La última publicación se puede deshacer.":
+    "<b>CADAM.</b> In “Upload CADAM files” you pick this month's spreadsheets; the server checks them, shows what changes and, once published, the dashboard picks them up right away. The latest publication can be undone.",
+  "CADAM lo sube un administrador desde acá. El resto se actualiza solo desde los trabajos programados de Hermes —el robot que corre las cargas—, que corren en la máquina de Croman —no en este servidor— porque es donde están las credenciales de Cars, Bitrix y Meta. El tablero nunca sale a buscar nada por su cuenta.":
+    "An administrator uploads CADAM from here. Everything else updates on its own from Hermes's scheduled jobs —the bot that runs the loads—, which run on Croman's computer —not on this server— because that is where the Cars, Bitrix and Meta credentials live. The dashboard never fetches anything on its own.",
+  "Hay al menos una fuente <b>más atrasada de lo esperado</b>. Si es CADAM, puede ser que el mes todavía no se publicó o que nadie lo subió (lo sube un administrador desde «Subir archivos de CADAM»). Si es Cars o la inteligencia de competencia, el cron de Hermes que la alimenta dejó de correr — se revisa en la máquina donde vive Hermes, no acá.":
+    "At least one source is <b>further behind than expected</b>. If it is CADAM, the month may not be published yet or nobody has uploaded it (an administrator does it from “Upload CADAM files”). If it is Cars or competitor intelligence, the Hermes job that feeds it has stopped — check the computer where Hermes runs, not here.",
+
+  // --- src/app/cargas/subir/page.tsx
+  "Subí los Excel del mes. Antes de publicar ves qué cambia.": "Upload this month's spreadsheets. You see what changes before publishing.",
+  "Publicado hoy: {cortes}.": "Published today: {cortes}.",
+  "Para cargar datos entrá con tu cuenta: el acceso de emergencia no deja registro de quién publica.":
+    "To upload data, sign in with your own account: emergency access leaves no record of who publishes.",
+
+  // --- src/lib/cargas/puerta.ts y src/app/api/cargas
+  "La carga de datos necesita que el tablero tenga sesiones.": "Uploading data requires the dashboard to have sign-in sessions.",
+  "Ese pedido no viene de esta app.": "That request does not come from this app.",
+  "Demasiados intentos seguidos. Esperá {segundos} segundos.": "Too many attempts in a row. Wait {segundos} seconds.",
+  "No se pudo comprobar tu cuenta. Probá de nuevo en un momento.": "Your account could not be checked. Try again in a moment.",
+  "No se pudo guardar. Probá de nuevo.": "Could not save. Try again.",
+  "Esa carga no existe.": "That upload does not exist.",
+  "Ya hay un pedido en curso: esperá a que termine.": "There is already a request in progress: wait for it to finish.",
+  "Esta carga ya está cerrada: empezá una nueva.": "This upload is closed: start a new one.",
+  "Ese paso no se puede hacer ahora. Actualizá la pantalla.": "That step is not possible right now. Refresh the screen.",
+  "Agregá al menos un archivo.": "Add at least one file.",
+  "«{archivo}» pesa demasiado: el máximo es 9 MB.": "“{archivo}” is too big: the maximum is 9 MB.",
+  "Como mucho {max} archivos por carga.": "At most {max} files per upload.",
+  "Antes de publicar, marcá que revisaste las diferencias.": "Before publishing, tick that you have reviewed the differences.",
+  "Pedido inválido.": "Invalid request.",
+
+  // --- src/components/cargas/subir-cadam.tsx
+  "No se pudo contactar al servidor. ¿Hay conexión?": "Could not reach the server. Are you online?",
+  "El procesador del servidor no da señales desde las {hora}. Los archivos quedan guardados y se revisan cuando vuelva.":
+    "The server processor has been silent since {hora}. Your files are saved and will be checked when it comes back.",
+  "El procesador del servidor todavía no dio señales. Los archivos quedan guardados y se revisan cuando arranque.":
+    "The server processor has not reported yet. Your files are saved and will be checked when it starts.",
+  "1 · Los archivos": "1 · The files",
+  "CADAM manda seis: matriculaciones, matriculaciones por combustible, por localidad, base importación, import NEV e importación de camiones. Subí los que cambiaron: los demás salen de la última carga publicada.":
+    "CADAM sends six: registrations, registrations by fuel, by locality, the import base, NEV imports and truck imports. Upload the ones that changed: the rest come from the latest published load.",
+  "Revisar qué cambia": "Check what changes",
+  "Revisar de nuevo": "Check again",
+  "Descartar esta carga": "Discard this upload",
+  "Archivos": "Files",
+  "Revisión": "Review",
+  "Publicado": "Published",
+  "Subiendo…": "Uploading…",
+  "Elegí los Excel de CADAM o arrastralos acá": "Choose the CADAM spreadsheets or drop them here",
+  ".xlsx de hasta 9 MB cada uno": ".xlsx files up to 9 MB each",
+  "{n} KB": "{n} KB",
+  "Quitar {archivo}": "Remove {archivo}",
+  "{n} meses ya publicados cambian de cifra": "{n} already published months change figures",
+  "sin cambios": "no changes",
+  "2 · Qué cambia": "2 · What changes",
+  "Con estos archivos el tablero llega hasta {periodo}. Hoy llega a {actual}.": "With these files the dashboard runs through {periodo}. Today it runs through {actual}.",
+  "No se pudo revisar la carga.": "The upload could not be checked.",
+  "Así no se puede publicar:": "It cannot be published like this:",
+  "Dato": "Data",
+  "Hoy llega a": "Currently through",
+  "Con esta carga": "With this upload",
+  "Meses que se suman (unidades)": "Months added (units)",
+  "recién subido": "just uploaded",
+  "de la carga anterior": "from the previous load",
+  "Mirá esto antes de publicar:": "Check this before publishing:",
+  "Revisé estas diferencias y quiero publicar igual": "I have reviewed these differences and want to publish anyway",
+  "{n} avisos de la ingesta (no frenan)": "{n} ingestion warnings (they do not block)",
+  "Publicar en el tablero": "Publish to the dashboard",
+  "Publicación deshecha: el tablero volvió a como estaba.": "Publication undone: the dashboard is back to how it was.",
+  "Publicado: el tablero ya llega a {periodo}.": "Published: the dashboard now runs through {periodo}.",
+  "Deshecha el {fecha}.": "Undone on {fecha}.",
+  "La subió {nombre} el {fecha}.": "Uploaded by {nombre} on {fecha}.",
+  "Ver el resumen del mercado": "Open the market summary",
+  "Cargar otros archivos": "Upload other files",
+  "Deshacer publicación": "Undo publication",
+  "El tablero vuelve a mostrar los datos de antes de esta carga. ¿Deshacemos?": "The dashboard will show the data from before this upload again. Undo it?",
+  "Sí, deshacer": "Yes, undo",
+  "No": "No",
+  "Cargas anteriores": "Previous uploads",
+  "{n} archivos": "{n} files",
+  "1 archivo": "1 file",
+  "1 mes ya publicado cambia de cifra": "1 already published month changes figures",
+  "1 aviso de la ingesta (no frena)": "1 ingest warning (does not block)",
+  "Esta carga se descartó.": "This upload was discarded.",
+  "hasta {periodo}": "through {periodo}",
+
+  // --- src/components/cargas/textos.ts
+  "Matriculaciones por combustible": "Registrations by fuel",
+  "Matriculaciones por localidad": "Registrations by locality",
+  "Importación de energía nueva (NEV)": "New-energy vehicle imports (NEV)",
+  "Importación de camiones": "Truck imports",
+  "Sin revisar": "Not checked",
+  "En cola": "Queued",
+  "Trabajando": "Working",
+  "Lista para publicar": "Ready to publish",
+  "No se puede publicar": "Cannot be published",
+  "Publicada": "Published",
+  "Deshecha": "Undone",
+  "Descartada": "Discarded",
+  "Con error": "Error",
+  "Publicando en el tablero…": "Publishing to the dashboard…",
+  "Volviendo a como estaba antes…": "Rolling back…",
+  "Descartando…": "Discarding…",
+  "Revisando los archivos en el servidor. Suele tardar menos de un minuto.": "Checking the files on the server. It usually takes less than a minute.",
+  "«{archivo}» no llegó completo: sacalo y subilo de nuevo.": "“{archivo}” did not arrive complete: remove it and upload it again.",
+  "«{archivo}» no es un Excel (.xlsx).": "“{archivo}” is not an Excel file (.xlsx).",
+  "«{archivo}» es demasiado grande.": "“{archivo}” is too big.",
+  "No se pudo abrir «{archivo}».": "“{archivo}” could not be opened.",
+  "«{archivo}» es el informe estadístico de CADAM: acá van solo los archivos de detalle.":
+    "“{archivo}” is CADAM's statistical report: only the detail files go here.",
+  "No reconozco «{archivo}»: no es ninguno de los seis archivos de CADAM (le faltan columnas: {faltan}).":
+    "“{archivo}” is not recognised: it is none of the six CADAM files (missing columns: {faltan}).",
+  "Hay dos archivos de {tipo}: «{a}» y «{b}». Dejá solo uno.": "There are two {tipo} files: “{a}” and “{b}”. Keep only one.",
+  "Falta el archivo de {tipo} y no hay uno anterior: subilo también.": "The {tipo} file is missing and there is no previous one: upload it too.",
+  "No encontré fechas en los archivos de CADAM.": "No dates were found in the CADAM files.",
+  "Estos archivos llegan hasta {periodo}: son anteriores a lo que ya está publicado ({actual}).":
+    "These files run through {periodo}: they are older than what is already published ({actual}).",
+  "La ingesta falló: {detalle}": "Ingestion failed: {detalle}",
+  "Con estos archivos, {fuente} terminaría en {hasta}, y hoy llega a {hoy}.": "With these files, {fuente} would end at {hasta}, and today it reaches {hoy}.",
+  "Con estos archivos desaparece {mes} de {fuente}.": "With these files, {mes} disappears from {fuente}.",
+  "No hay nada nuevo: con estos archivos los datos quedan iguales.": "Nothing new: with these files the data stays the same.",
+  "{fuente}: {mes} pasa de {antes} a {despues} unidades.": "{fuente}: {mes} goes from {antes} to {despues} units.",
+  "No hay ningún archivo en esta carga.": "This upload has no files.",
+  "Primero hay que revisar la carga.": "The upload has to be checked first.",
+  "Los datos publicados cambiaron después de revisar: revisá de nuevo.": "The published data changed after the check: check again.",
+  "Solo se puede deshacer la última publicación.": "Only the latest publication can be undone.",
+  "Los datos cambiaron después de esta publicación (por ejemplo, una carga hecha por fuera de la web): no se puede deshacer desde acá.":
+    "The data changed after this publication (for example, a load done outside the web): it cannot be undone from here.",
+  "El servidor falló dos veces con esta carga. Avisá a quien administra el tablero.": "The server failed twice with this upload. Tell whoever manages the dashboard.",
+};
+
+export default EN;

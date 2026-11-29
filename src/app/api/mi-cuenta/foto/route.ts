@@ -5,6 +5,7 @@ import { borrarFoto, getFoto, getVersionFoto, guardarFoto } from "@/lib/auth/usu
 import { olvidarPerfil, urlDeFoto } from "@/lib/auth/perfil";
 import { anotarFallo, bloqueadoPor } from "@/lib/auth/freno";
 import { MAX_BYTES_FOTO, TIPO_FOTO, validarFoto } from "@/lib/foto-perfil";
+import { esDelMismoOrigen, leerCuerpo } from "@/lib/peticiones";
 import { getI18n } from "@/lib/i18n/servidor";
 import type { T } from "@/lib/i18n/traducir";
 
@@ -47,49 +48,6 @@ async function sesionDeUsuario(t: T): Promise<SesionDeUsuario | Response> {
   }
   if ((await vigenciaDe(sesion)) === "cortada") return json({ error: t("Sesión requerida.") }, 401);
   return sesion;
-}
-
-/** Un POST/PUT/DELETE que viene de otro sitio no es nuestro. La cookie ya es
- *  SameSite=Lax (no viaja en peticiones cruzadas), esto es el segundo cerrojo. */
-function esDelMismoOrigen(request: Request): boolean {
-  const sitio = request.headers.get("sec-fetch-site");
-  if (sitio && sitio !== "same-origin" && sitio !== "none") return false;
-  const origen = request.headers.get("origin");
-  if (!origen) return true;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  try {
-    return new URL(origen).host === host;
-  } catch {
-    return false;
-  }
-}
-
-/** Lee el cuerpo cortando apenas pasa del tope, sin cargar a memoria un
- *  archivo enorme. null = se pasó. */
-async function leerCuerpo(request: Request, max: number): Promise<Uint8Array | null> {
-  const declarado = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declarado) && declarado > max) return null;
-  const lector = request.body?.getReader();
-  if (!lector) return new Uint8Array(0);
-  const trozos: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await lector.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await lector.cancel();
-      return null;
-    }
-    trozos.push(value);
-  }
-  const todo = new Uint8Array(total);
-  let desde = 0;
-  for (const t of trozos) {
-    todo.set(t, desde);
-    desde += t.byteLength;
-  }
-  return todo;
 }
 
 /** Veinte cambios cada diez minutos por persona: de sobra para equivocarse y

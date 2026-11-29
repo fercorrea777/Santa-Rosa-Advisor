@@ -1,5 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { buttonVariants } from "@/components/ui/button";
+import { IconSubir } from "@/components/icons";
+import { leerSesion, NOMBRE_COOKIE } from "@/lib/auth/sesion";
 import { tipoArchivoLegible } from "@/lib/tipo-archivo";
 import { getI18n } from "@/lib/i18n/servidor";
 import type { T } from "@/lib/i18n/traducir";
@@ -107,6 +112,11 @@ export default async function EstadoDatosPage() {
   const presupuesto = getPresupuesto(anioHoy);
   const batalla = getBatalla();
   const acciones = getAcciones();
+  // El botón de subir solo para quien puede: administrador con cuenta propia
+  // (lo mismo que exigen proxy.ts y las rutas de /api/cargas).
+  const clave = process.env.ADVISOR_CLAVE;
+  const sesion = clave ? leerSesion((await cookies()).get(NOMBRE_COOKIE)?.value, clave) : null;
+  const puedeSubir = sesion?.tipo === "usuario" && sesion.rol === "admin";
   const planTotal = presupuesto ? presupuesto.grupos.reduce((s, g) => s + g.plan.reduce((a, b) => a + b, 0), 0) : 0;
   const pptoTotal = presupuesto ? presupuesto.grupos.reduce((s, g) => s + (g.presupuesto_anual ?? 0), 0) : 0;
 
@@ -146,7 +156,7 @@ export default async function EstadoDatosPage() {
       // que nadie ingestó.
       tibioH: 45 * 24,
       frioH: 75 * 24,
-      motor: t("Hermes · «CADAM desde OneDrive», 06:00 diario"),
+      motor: t("Un administrador lo sube desde «Subir archivos de CADAM»"),
     },
     {
       nombre: t("Cars (DMS propio)"),
@@ -292,11 +302,19 @@ export default async function EstadoDatosPage() {
               })
             : t("Sin cargas registradas.")
         }
+        acciones={
+          puedeSubir && (
+            <Link href="/cargas/subir" className={cn(buttonVariants({ size: "lg" }), "gap-2")}>
+              <IconSubir size={16} />
+              {t("Subir archivos de CADAM")}
+            </Link>
+          )
+        }
       />
 
       {hayProblema && (
         <NotaDato>
-          {tr("Hay al menos una fuente <b>más atrasada de lo esperado</b>. Si es CADAM, puede ser que el mes todavía no se publicó o que la ingesta no corrió. Si es Cars o la inteligencia de competencia, el cron de Hermes que la alimenta dejó de correr — se revisa en la máquina donde vive Hermes, no acá.")}
+          {tr("Hay al menos una fuente <b>más atrasada de lo esperado</b>. Si es CADAM, puede ser que el mes todavía no se publicó o que nadie lo subió (lo sube un administrador desde «Subir archivos de CADAM»). Si es Cars o la inteligencia de competencia, el cron de Hermes que la alimenta dejó de correr — se revisa en la máquina donde vive Hermes, no acá.")}
         </NotaDato>
       )}
 
@@ -314,11 +332,11 @@ export default async function EstadoDatosPage() {
         <Card>
           <CardContent className="flex flex-col gap-3 text-sm">
             <p className="text-muted-foreground">
-              {t("Todas las fuentes se actualizan solas desde los trabajos programados de Hermes —el robot que corre las cargas—, que corren en la máquina de Croman —no en este servidor— porque es donde están las credenciales de CADAM, Cars, Bitrix y Meta. El tablero es el consumidor: nunca sale a buscar nada por su cuenta.")}
+              {t("CADAM lo sube un administrador desde acá. El resto se actualiza solo desde los trabajos programados de Hermes —el robot que corre las cargas—, que corren en la máquina de Croman —no en este servidor— porque es donde están las credenciales de Cars, Bitrix y Meta. El tablero nunca sale a buscar nada por su cuenta.")}
             </p>
             <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
               <li>
-                {tr("<b>CADAM.</b> El cron sincroniza la carpeta de OneDrive, corre la ingesta y, si el período cambió, sube la base a producción. Silencioso si CADAM no publicó nada nuevo.", undefined, ETIQUETAS_FUENTE)}
+                {tr("<b>CADAM.</b> En «Subir archivos de CADAM» se eligen los Excel del mes; el servidor los revisa, muestra qué cambia y, al publicar, el tablero los toma al instante. La última publicación se puede deshacer.", undefined, ETIQUETAS_FUENTE)}
               </li>
               <li>
                 {tr("<b>Cars.</b> Lee facturación y stock del API, agrega en la máquina —los datos de clientes nunca salen de ahí— y empuja sólo los conteos.", undefined, ETIQUETAS_FUENTE)}

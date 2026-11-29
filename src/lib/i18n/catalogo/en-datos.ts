@@ -233,18 +233,12 @@ const EN: Record<string, string> = {
     "How fresh each piece of dashboard data is and what keeps it up to date.",
   "Datos hasta {corte} · cargados el {fecha}.": "Data through {corte} · loaded on {fecha}.",
   "Sin cargas registradas.": "No loads recorded.",
-  "Hay al menos una fuente <b>más atrasada de lo esperado</b>. Si es CADAM, puede ser que el mes todavía no se publicó o que la ingesta no corrió. Si es Cars o la inteligencia de competencia, el cron de Hermes que la alimenta dejó de correr — se revisa en la máquina donde vive Hermes, no acá.":
-    "At least one source is <b>more out of date than expected</b>. If it is CADAM, the month may not have been published yet or the ingestion may not have run. If it is Cars or competitive intelligence, the Hermes cron that feeds it has stopped running — check it on the machine where Hermes lives, not here.",
   "Frescura por fuente": "Freshness by source",
   "Hasta qué mes llega cada fuente. Si una quedó vieja, todo lo que se lea de ella está incompleto.":
     "The month each source runs through. If one is stale, anything read from it is incomplete.",
   "Cómo llega el dato": "How the data arrives",
   "Quién trae cada dato, cada cuánto y por dónde entra. Sirve para saber a qué trabajo mirar cuando algo no aparece.":
     "Who brings in each piece of data, how often and through where. Useful to know which job to check when something doesn't show up.",
-  "Todas las fuentes se actualizan solas desde los trabajos programados de Hermes —el robot que corre las cargas—, que corren en la máquina de Croman —no en este servidor— porque es donde están las credenciales de CADAM, Cars, Bitrix y Meta. El tablero es el consumidor: nunca sale a buscar nada por su cuenta.":
-    "All sources update on their own from Hermes's scheduled jobs —the robot that runs the loads—, which run on Croman's machine —not on this server— because that is where the CADAM, Cars, Bitrix and Meta credentials live. The dashboard is the consumer: it never goes out to fetch anything on its own.",
-  "<b>CADAM.</b> El cron sincroniza la carpeta de OneDrive, corre la ingesta y, si el período cambió, sube la base a producción. Silencioso si CADAM no publicó nada nuevo.":
-    "<b>CADAM.</b> The cron syncs the OneDrive folder, runs the ingestion and, if the period changed, uploads the database to production. Silent if CADAM published nothing new.",
   "<b>Cars.</b> Lee facturación y stock del API, agrega en la máquina —los datos de clientes nunca salen de ahí— y empuja sólo los conteos.":
     "<b>Cars.</b> Reads invoicing and stock from the API, aggregates on the machine —customer data never leaves it— and pushes only the counts.",
   "<b>Competencia.</b> Empuja el vault de Hermes: benchmark de precios, battle cards y el scan diario de promociones.":
@@ -289,7 +283,6 @@ const EN: Record<string, string> = {
     "when Product changes the sheet (the cron checks every hour)",
   "mensual, cuando Fernando manda la planilla (el cron mira cada 4 horas)":
     "monthly, when Fernando sends the sheet (the cron checks every 4 hours)",
-  "Hermes · «CADAM desde OneDrive», 06:00 diario": "Hermes · “CADAM desde OneDrive”, daily at 06:00",
   "Hermes · «Operación propia (Cars)», cada 4 h": "Hermes · “Operación propia (Cars)”, every 4 h",
   "Hermes · «Conocimiento de competencia», 08:15 diario": "Hermes · “Conocimiento de competencia”, daily at 08:15",
   "Hermes · «Benchmark competitivo», lunes 10:00": "Hermes · “Benchmark competitivo”, Mondays at 10:00",

@@ -174,6 +174,10 @@ function esDeAdmins(pathname: string): boolean {
     // Rentabilidad: margen en todas las columnas, mismo criterio que el
     // costo en Acciones comerciales (que ahí se esconde por rol).
     pathname === "/rentabilidad" ||
+    // Subir datos: publicar cambia lo que ve todo el tablero.
+    pathname === "/cargas/subir" ||
+    pathname === "/api/cargas" ||
+    pathname.startsWith("/api/cargas/") ||
     pathname.startsWith("/api/usuarios")
   );
 }

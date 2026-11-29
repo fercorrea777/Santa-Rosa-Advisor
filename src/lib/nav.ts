@@ -133,7 +133,7 @@ export const ALIAS_NAV: Record<string, string> = {
   "/carflow": "flujo embarque aduana transito pedido",
   "/inteligencia": "informe lectura alertas oportunidades centro",
   "/copiloto": "chat preguntas asistente ia ayuda",
-  "/cargas": "fuentes fechas actualizacion cadam cars estado",
+  "/cargas": "fuentes fechas actualizacion cadam cars estado subir cargar archivos excel",
   "/calidad-datos": "controles errores avisos validacion",
   "/configuracion": "metas marcas competidores usuarios admin",
 };
@@ -164,7 +164,7 @@ export const ALIAS_NAV_EN: Record<string, string> = {
   "/carflow": "flow shipment customs transit order",
   "/inteligencia": "report reading alerts opportunities center intelligence",
   "/copiloto": "chat questions assistant ai help copilot",
-  "/cargas": "sources dates update cadam cars status data",
+  "/cargas": "sources dates update cadam cars status data upload files excel",
   "/calidad-datos": "checks errors warnings validation quality",
   "/configuracion": "targets goals brands competitors users admin settings",
 };

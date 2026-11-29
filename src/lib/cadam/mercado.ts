@@ -232,8 +232,9 @@ function where(fuente: Fuente, f: Filtro, alias = "") {
 type Corte = { anio: number; mes: number };
 const ultimoPorDb = new WeakMap<object, Map<Fuente, Corte | null>>();
 
-/** Último mes con datos de la fuente. Se cachea por conexión: la base no
- *  cambia sin reiniciar el proceso (actualizar-datos-advisor.sh reinicia). */
+/** Último mes con datos de la fuente. Se cachea por conexión: cuando la base
+ *  cambia (carga web o actualizar-datos-advisor.sh), getDb() abre una conexión
+ *  nueva y este caché arranca vacío. */
 function ultimoMes(fuente: Fuente): Corte | null {
   const db = getDb();
   let porFuente = ultimoPorDb.get(db);
