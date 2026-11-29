@@ -1,0 +1,17 @@
+# La caja donde el servidor procesa los Excel de CADAM subidos desde la web.
+#
+# Solo Python y las librerías de lectura; el código de ingesta NO va adentro: se
+# monta de solo lectura el que está desplegado en el contenedor del Advisor (así
+# se ingesta siempre con la misma versión que la app). Se corre sin red, sin
+# privilegios y con el sistema de archivos de solo lectura: ver
+# scripts/servidor/procesar-cargas.sh.
+#
+#     docker build -t advisor-cargas:1 - < CADAM/Dockerfile.cargas
+#
+# Las versiones son las mismas con las que se verificó la ingesta (CADAM/
+# requirements.txt pide mínimos). defusedxml: openpyxl lo usa solo, y sin él
+# un XML malicioso dentro de un .xlsx puede agotar la memoria.
+FROM python:3.12-slim
+RUN pip install --no-cache-dir pandas==3.0.2 openpyxl==3.1.5 xlrd==2.0.2 defusedxml==0.7.1
+USER 1000:1000
+ENTRYPOINT ["python", "-I"]

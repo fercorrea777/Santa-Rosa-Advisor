@@ -210,13 +210,18 @@ def main():
     ap.add_argument("--carpeta", type=Path, default=CADAM_DATA)
     ap.add_argument("--correcciones", action="store_true",
                     help="aplica ../correcciones.sql antes de ingestar")
+    # La carga subida desde la web (cadam/cargas.py) ingesta sobre una COPIA de
+    # la base de producción, no sobre la del repo.
+    ap.add_argument("--db", type=Path, default=DB_PATH,
+                    help="base SQLite donde ingestar (por defecto ../data/cadam.db)")
     args = ap.parse_args()
+    db_path: Path = args.db
 
     if not args.carpeta.exists():
         print(f"ERROR: no existe la carpeta {args.carpeta}")
         sys.exit(1)
 
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     if args.dry_run:
         # El dry-run corre contra una COPIA EN MEMORIA de la base.
         #
@@ -231,12 +236,12 @@ def main():
         # corrida real -- pero el archivo en disco no se abre nunca en modo
         # escritura. La base pesa ~9 MB, copiarla es despreciable.
         con = sqlite3.connect(":memory:")
-        if DB_PATH.exists():
-            origen = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+        if db_path.exists():
+            origen = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             origen.backup(con)
             origen.close()
     else:
-        con = sqlite3.connect(DB_PATH)
+        con = sqlite3.connect(db_path)
     schema.crear(con)
 
     if args.correcciones:
@@ -379,7 +384,7 @@ def main():
                 print(f"  [complemento] {msg}")
         activo = con.execute("SELECT periodo FROM v_snapshot_actual").fetchone()
         print(f"\nSnapshot activo (el que lee la app): {activo[0] if activo else 'ninguno'}")
-        print(f"Listo -> {DB_PATH}")
+        print(f"Listo -> {db_path}")
     con.close()
 
 
