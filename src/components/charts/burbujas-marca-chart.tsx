@@ -173,7 +173,7 @@ export function BurbujasMarcaChart({
         // encontrables de un vistazo.
         formatter: (m: string) => (propiaPorMarca.get(m) ? `{propia|${m}}` : m),
         rich: {
-          propia: { color: theme.primary, fontWeight: "bold" as const, fontSize: 10 },
+          propia: { color: theme.propio, fontWeight: "bold" as const, fontSize: 10 },
         },
       },
       axisLine: { lineStyle: { color: theme.grid } },

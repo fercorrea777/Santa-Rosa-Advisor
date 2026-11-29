@@ -349,7 +349,7 @@ function Batalla({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs pointer-coarse:min-h-9",
                 activa ? "bg-background text-foreground" : "bg-muted/40 text-muted-foreground line-through",
-                propia && activa && "border-primary/60 font-medium"
+                propia && activa && "border-propio/60 font-medium"
               )}
             >
               <span
@@ -358,7 +358,7 @@ function Batalla({
               />
               <LogoMarca marca={marca} />
               {marca}
-              {propia && <span className="text-[10px] text-primary">{t("nuestra")}</span>}
+              {propia && <span className="text-[10px] text-propio">{t("nuestra")}</span>}
             </button>
           );
         })}
@@ -427,7 +427,7 @@ function Batalla({
                 {filas.map((v, k) => (
                   <TableRow
                     key={`${v.marca}|${v.version}|${k}`}
-                    className={cn(esPropia(v.marca, propias) && "bg-primary/5")}
+                    className={cn(esPropia(v.marca, propias) && "bg-propio/5")}
                   >
                     <TableCell className="whitespace-nowrap font-medium">
                       <span

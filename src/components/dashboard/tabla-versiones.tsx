@@ -77,7 +77,7 @@ export async function TablaVersiones({
             return (
               <TableRow
                 key={f.clave}
-                className={cn(f.esPropia && "bg-primary/5")}
+                className={cn(f.esPropia && "bg-propio/5")}
               >
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {f.posicion}
@@ -91,7 +91,7 @@ export async function TablaVersiones({
                 <TableCell className="whitespace-nowrap">
                   <Marca
                     marca={f.marca}
-                    claseNombre={cn(f.esPropia && "font-semibold text-primary")}
+                    claseNombre={cn(f.esPropia && "font-semibold text-propio")}
                   />
                   {f.esPropia && (
                     <Badge variant="outline" className="ml-1.5 text-[10px] font-normal">

@@ -33,6 +33,8 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-propio: var(--propio);
+  --color-propio-foreground: var(--propio-foreground);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -106,6 +108,48 @@
   --border: oklch(0.928 0.006 247);
   --input: oklch(0.9 0.008 247);
   --ring: oklch(0.5 0.13 205);
+
+  /* LO NUESTRO (Santa Rosa y sus marcas) en tablas, etiquetas, la barra de
+     facturado y el treemap. Es el cian en los dos aspectos: el color sigue a
+     la entidad, no al tema del marco (DESIGN.md, «Dos aspectos»). */
+  --propio: oklch(0.5 0.13 205);
+  --propio-foreground: oklch(0.99 0 0);
+
+  /* Donde se pegan las barras de filtro: debajo de la cabecera + 8 px. */
+  --tope-pegajoso: 4rem;
+
+  /* El marco (menú, cajón y cabecera). En Clásico es navy con textos en blanco
+     translúcido; «Tarjetas» los pisa al final de este archivo. */
+  --menu-fondo: var(--barra);
+  --menu-velo:
+    radial-gradient(140% 50% at 50% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.25) 100%);
+  --menu-texto: var(--barra-muted);
+  --menu-texto-base: var(--barra-foreground);
+  --menu-fuerte: oklch(1 0 0);
+  --menu-tenue: rgb(255 255 255 / 0.65);
+  --menu-grupo: rgb(255 255 255 / 0.05);
+  --menu-superficie: rgb(255 255 255 / 0.06);
+  --menu-hover: rgb(255 255 255 / 0.08);
+  --menu-borde: rgb(255 255 255 / 0.1);
+  --menu-borde-fuerte: rgb(255 255 255 / 0.2);
+  --menu-foco: color-mix(in oklab, var(--barra-foreground) 60%, transparent);
+  --menu-activo: rgb(255 255 255 / 0.12);
+  --menu-activo-sombra: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --menu-chip: rgb(255 255 255 / 0.06);
+  --menu-chip-activo: oklch(0.78 0.135 205);
+  --menu-chip-activo-tinta: oklch(0.2 0.06 270);
+  --menu-avatar-fondo: oklch(0.78 0.135 205 / 0.24);
+  --menu-avatar-tinta: oklch(0.9 0.08 205);
+  --menu-telon: color-mix(in oklab, var(--barra) 68%, transparent);
+  --cabecera-fondo: var(--barra);
+  --cabecera-texto: var(--barra-foreground);
+  --cabecera-suave: var(--barra-muted);
+  --cabecera-hover: rgb(255 255 255 / 0.1);
+  --cabecera-pastilla: rgb(255 255 255 / 0.1);
+  --cabecera-activo-fondo: oklch(1 0 0);
+  --cabecera-activo-texto: var(--barra);
+  --cabecera-inactivo-texto: rgb(255 255 255 / 0.75);
 
   /* Chips de ícono por KPI (referencia: tarjetas de stat con cuadrado de
      color pastel detrás del ícono). Distintos de --tile-*: los tiles
@@ -218,6 +262,8 @@
   --border: oklch(0.72 0.06 215 / 20%);
   --input: oklch(0.72 0.06 215 / 28%);
   --ring: oklch(0.78 0.135 205);
+  --propio: oklch(0.78 0.135 205);
+  --propio-foreground: oklch(0.16 0.03 250);
 
   --chip-violet: oklch(0.32 0.075 285);
   --chip-violet-fg: oklch(0.82 0.11 285);
@@ -691,9 +737,9 @@
    letra blanca (5,3:1) y en oscuro el cian vivo con letra oscura (10:1): las dos
    cosas salen de --primary y --primary-foreground, no hay colores nuevos acá. */
 .tile-acento[data-slot="card"] {
-  background-color: var(--primary);
+  background-color: var(--propio);
   border-color: transparent;
-  color: var(--primary-foreground);
+  color: var(--propio-foreground);
 }
 .tile-acento .metric { color: inherit; }
 .dark .tile-acento .metric { text-shadow: none; }
@@ -705,7 +751,7 @@
    medidos: claro 4,4–8,6:1 y oscuro 4,9–10:1 sobre cada rectángulo. El azul se
    oscurece un 14 % en claro para pasar 4,5:1 con letra blanca. */
 .bento-g { background-color: var(--g-fondo); color: var(--g-tinta); }
-.bento-g-sr { --g-fondo: var(--primary); --g-tinta: var(--primary-foreground); }
+.bento-g-sr { --g-fondo: var(--propio); --g-tinta: var(--propio-foreground); }
 .bento-g-1 { --g-fondo: color-mix(in oklab, var(--chart-1) 86%, black); --g-tinta: oklch(1 0 0); }
 .bento-g-2 { --g-fondo: var(--chart-2); --g-tinta: oklch(1 0 0); }
 .bento-g-3 { --g-fondo: var(--chart-3); --g-tinta: oklch(0.16 0.03 250); }
@@ -1036,4 +1082,258 @@
 @media (prefers-reduced-motion: reduce) {
   .acceso-escribe { clip-path: inset(0 0 0 0); }
   .acceso-respuesta { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   MARCO: partes que cambian de lugar entre aspectos
+--------------------------------------------------------------------------- */
+/* El logo es negro con el monograma azul. Sobre el navy se aplana y se invierte. */
+.logo-marca { filter: brightness(0) invert(1); }
+/* El saludo de la cabecera y el logo arriba del menú son de «Tarjetas». */
+.saludo-cabecera,
+.marca-lateral { display: none; }
+
+/* ===========================================================================
+   ASPECTO «TARJETAS» (DESIGN.md, «Dos aspectos») — 29/11/2026
+   Hallmark · redesign multi-página · design-system: DESIGN.md · designed-as-app
+
+   El aspecto de Presupuesto (plantilla «Fernly»: su lenguaje, no su código):
+   fondo gris parejo, el marco en tres bloques redondos opacos, tarjetas de
+   20 px con sombra corta, la sección activa con una rayita azul, una sola cifra
+   destacada en azul y controles y barras en píldora. Los colores de los DATOS
+   (--chart-*, --propio) no cambian.
+
+   FUERA de @layer: tiene que ganarle a las utilidades. Y como
+   `:root[data-aspecto]` pesa más que `.dark`, el bloque oscuro vuelve a
+   declarar TODOS los colores que el claro pisa.
+=========================================================================== */
+:root[data-aspecto="tarjetas"] {
+  --tj-fondo: #e9ebf0;
+  --tj-bloque: #f5f6f9;
+  --tj-tarjeta: #fdfdfe;
+  --tj-raya: #1e2a78;
+
+  --background: var(--tj-bloque);
+  --card: var(--tj-tarjeta);
+  --popover: #ffffff;
+  --primary: #1e2a78;
+  --primary-foreground: #ffffff;
+  --ring: #3b55d0;
+  --accent: #eceff8;
+  --accent-foreground: #0e1330;
+  --muted: #eef0f5;
+  --secondary: #eef0f5;
+  --border: #e2e5ee;
+  --input: #d6dae6;
+  --panel-edge: transparent;
+  --panel-glow: transparent;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --trace-line: transparent;
+  --card-shadow: 0 1px 2px rgb(14 19 48 / 0.04), 0 8px 24px -12px rgb(14 19 48 / 0.14);
+  --sidebar-primary: #1e2a78;
+  --sidebar-ring: #3b55d0;
+  --tile-tinta-fg: #ffffff;
+  --kpi-destacada:
+    radial-gradient(90% 80% at 100% 100%, rgb(126 146 232 / 0.32), transparent 60%),
+    linear-gradient(135deg, #26368f 0%, #141c52 100%);
+  --tope-pegajoso: 4.75rem;
+
+  --menu-fondo: var(--tj-bloque);
+  --menu-velo: none;
+  --menu-texto: #4a5273;
+  --menu-texto-base: #0e1330;
+  --menu-fuerte: #0e1330;
+  --menu-tenue: #5a6283;
+  --menu-grupo: transparent;
+  --menu-superficie: #ffffff;
+  --menu-hover: rgb(14 19 48 / 0.05);
+  --menu-borde: #e2e5ee;
+  --menu-borde-fuerte: #d6dae6;
+  --menu-foco: #3b55d0;
+  --menu-activo: transparent;
+  --menu-activo-sombra: none;
+  --menu-chip: transparent;
+  --menu-chip-activo: transparent;
+  --menu-chip-activo-tinta: #1e2a78;
+  --menu-avatar-fondo: #e3e7f6;
+  --menu-avatar-tinta: #1e2a78;
+  --menu-telon: rgb(14 19 48 / 0.45);
+  --cabecera-fondo: var(--tj-bloque);
+  --cabecera-texto: #0e1330;
+  --cabecera-suave: #5a6283;
+  --cabecera-hover: rgb(14 19 48 / 0.05);
+  --cabecera-pastilla: #e9ebf2;
+  --cabecera-activo-fondo: #ffffff;
+  --cabecera-activo-texto: #0e1330;
+  --cabecera-inactivo-texto: #4a5273;
+}
+
+.dark[data-aspecto="tarjetas"] {
+  --tj-fondo: #090c13;
+  --tj-bloque: #10141e;
+  --tj-tarjeta: #171c29;
+  --tj-raya: #8fa2ff;
+
+  --background: var(--tj-bloque);
+  --card: var(--tj-tarjeta);
+  --popover: #1b2130;
+  --primary: #a5b4ff;
+  --primary-foreground: #0b1030;
+  --ring: #8fa2ff;
+  --accent: #252d47;
+  --accent-foreground: #eef0fa;
+  --muted: #1f2535;
+  --secondary: #1f2535;
+  --border: rgb(165 180 255 / 0.12);
+  --input: rgb(165 180 255 / 0.22);
+  --panel-edge: transparent;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -16px rgb(0 0 0 / 0.7);
+  --sidebar-primary: #a5b4ff;
+  --sidebar-ring: #8fa2ff;
+  --tile-tinta-fg: #ffffff;
+
+  --menu-fondo: var(--tj-bloque);
+  --menu-texto: #b6bdd2;
+  --menu-texto-base: #eef0fa;
+  --menu-fuerte: #eef0fa;
+  --menu-tenue: #98a0b8;
+  --menu-superficie: #171c29;
+  --menu-hover: rgb(255 255 255 / 0.05);
+  --menu-borde: rgb(255 255 255 / 0.08);
+  --menu-borde-fuerte: rgb(255 255 255 / 0.14);
+  --menu-foco: #8fa2ff;
+  --menu-chip-activo-tinta: #a5b4ff;
+  --menu-avatar-fondo: rgb(165 180 255 / 0.18);
+  --menu-avatar-tinta: #cdd5ff;
+  --menu-telon: rgb(0 0 0 / 0.55);
+  --cabecera-fondo: var(--tj-bloque);
+  --cabecera-texto: #eef0fa;
+  --cabecera-suave: #98a0b8;
+  --cabecera-hover: rgb(255 255 255 / 0.05);
+  --cabecera-pastilla: #1f2535;
+  --cabecera-activo-fondo: #2b3350;
+  --cabecera-activo-texto: #ffffff;
+  --cabecera-inactivo-texto: #b6bdd2;
+}
+
+[data-aspecto="tarjetas"] body {
+  background-color: var(--tj-fondo);
+  background-image: none;
+}
+
+/* Los tres bloques del marco: sueltos, redondos y opacos, a 12 px de los bordes. */
+[data-aspecto="tarjetas"] .marco-cabecera {
+  top: 0.75rem;
+  margin: 0.75rem 0.75rem 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+/* La franja de aire sobre la cabecera pegada: sin esto, por ahí asoma lo que
+   pasa por detrás al desplazar. */
+[data-aspecto="tarjetas"] .marco-cabecera::before {
+  content: "";
+  position: absolute;
+  inset: auto -0.75rem 100% -0.75rem;
+  height: 0.75rem;
+  background: var(--tj-fondo);
+}
+[data-aspecto="tarjetas"] .marco-lateral {
+  /* Cabecera (12 + 56 px) + 12 de aire. */
+  top: 5rem;
+  height: calc(100dvh - 5.75rem);
+  margin: 0.75rem 0 0.75rem 0.75rem;
+  border-radius: 26px;
+}
+[data-aspecto="tarjetas"] .marco-hoja {
+  margin: 0.75rem;
+  min-height: calc(100dvh - 5.75rem);
+  border-radius: 26px;
+  background: var(--tj-bloque);
+}
+@media (max-width: 767px) {
+  [data-aspecto="tarjetas"] .marco-cabecera {
+    top: 0.5rem;
+    margin: 0.5rem 0.5rem 0;
+    border-radius: 18px;
+  }
+  [data-aspecto="tarjetas"] .marco-cabecera::before {
+    inset: auto -0.5rem 100% -0.5rem;
+    height: 0.5rem;
+  }
+  [data-aspecto="tarjetas"] .marco-hoja {
+    margin: 0.5rem;
+    min-height: calc(100dvh - 5rem);
+    border-radius: 20px;
+  }
+}
+
+/* Escritorio: la cabecera saluda y el logo pasa arriba del menú. */
+@media (min-width: 768px) {
+  [data-aspecto="tarjetas"] .saludo-cabecera { display: flex; }
+  [data-aspecto="tarjetas"] .marca-cabecera { display: none; }
+}
+[data-aspecto="tarjetas"] .marca-lateral { display: flex; }
+[data-aspecto="tarjetas"] .logo-marca { filter: none; }
+.dark[data-aspecto="tarjetas"] .logo-marca { filter: brightness(0) invert(1); }
+
+/* La pantalla activa: una rayita de 4 × 24 a la izquierda en vez de píldora. */
+[data-aspecto="tarjetas"] [data-pildora] {
+  inset: auto;
+  left: 0;
+  top: calc(50% - 12px);
+  width: 4px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--tj-raya);
+  box-shadow: none;
+}
+
+/* Tarjetas blancas muy redondeadas, sin borde y con sombra corta. */
+[data-aspecto="tarjetas"] [data-slot="card"] {
+  border-color: transparent;
+  border-radius: 20px;
+}
+[data-aspecto="tarjetas"] .metric { text-shadow: none; }
+
+/* Una sola cifra destacada por vista, en azul. */
+[data-aspecto="tarjetas"] .tile-tinta[data-slot="card"],
+[data-aspecto="tarjetas"] .tile-acento[data-slot="card"] {
+  --primary-foreground: #ffffff;
+  --propio-foreground: #ffffff;
+  background: var(--kpi-destacada);
+  color: #ffffff;
+  box-shadow: 0 14px 30px -16px rgb(20 28 82 / 0.7);
+}
+
+[data-aspecto="tarjetas"] [data-slot="table-header"] tr {
+  background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+
+/* La barra de filtros es una tarjeta más; el selector de fuente y los
+   desplegables, píldoras. */
+[data-aspecto="tarjetas"] [data-slot="barra-filtros"] {
+  border-color: transparent;
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+}
+[data-aspecto="tarjetas"] [data-slot="selector-fuente"] {
+  border-color: transparent;
+  border-radius: 9999px;
+  box-shadow: var(--card-shadow);
+}
+[data-aspecto="tarjetas"] [data-slot="selector-fuente"] > button,
+[data-aspecto="tarjetas"] [data-slot="barra-filtros"] button[aria-haspopup] {
+  border-radius: 9999px;
+}
+
+/* Controles en píldora. */
+[data-aspecto="tarjetas"] [data-slot="button"],
+[data-aspecto="tarjetas"] select.input-base,
+[data-aspecto="tarjetas"] input.input-base {
+  border-radius: 9999px;
+}
+[data-aspecto="tarjetas"] select.input-base,
+[data-aspecto="tarjetas"] input.input-base {
+  padding-inline: 0.75rem;
 }

@@ -166,7 +166,7 @@ export function TablaAcciones({
                 <div className="flex items-center gap-2">
                   {/* Color de acento (pedido de Fernando, 15/09): el rótulo
                       de la familia tiene que leerse como título del modelo. */}
-                  <span className="text-xs font-bold uppercase tracking-wide text-primary">{f.nombre}</span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-propio">{f.nombre}</span>
                   {segmentos.map((s) => (
                     <Badge key={s} variant="outline" className="h-4 px-1.5 text-[10px] font-normal text-muted-foreground">
                       {s}

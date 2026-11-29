@@ -226,7 +226,7 @@ export default async function CombustiblesPage({
           al lado del filtro, con fondo propio. */}
       <div
         data-revelar=""
-        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-16 sm:z-30 sm:flex-row sm:flex-wrap sm:items-end sm:bg-background/85 sm:backdrop-blur-md"
+        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-(--tope-pegajoso) sm:z-30 sm:flex-row sm:flex-wrap sm:items-end sm:bg-background/85 sm:backdrop-blur-md"
       >
         <SelectorFuente porDefecto="matriculacion" fuente={fuente} tecnologiasImportacion={TECNOLOGIAS_NEV} />
         <div className="min-w-0 sm:flex-1">
@@ -405,7 +405,7 @@ export default async function CombustiblesPage({
                             <span
                               className={cn(
                                 "min-w-0 truncate",
-                                propias.has(m.marca) && "font-semibold text-primary"
+                                propias.has(m.marca) && "font-semibold text-propio"
                               )}
                             >
                               <Marca marca={m.marca} />

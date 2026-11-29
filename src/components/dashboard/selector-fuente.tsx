@@ -77,6 +77,7 @@ export function SelectorFuente({
         role="group"
         aria-label={t("Analizar")}
         aria-busy={pendiente}
+        data-slot="selector-fuente"
         className={cn(
           "flex gap-1 rounded-md border bg-card p-1 transition-opacity",
           pendiente && "opacity-70"

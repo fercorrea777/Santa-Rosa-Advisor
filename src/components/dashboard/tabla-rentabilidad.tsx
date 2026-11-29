@@ -145,7 +145,7 @@ export async function TablaRentabilidad({
                       empujar el bloque de ventas fuera de la tarjeta. */}
                   <span className="flex max-w-[17.5rem] items-center gap-2">
                     <LogoMarca marca={f.marca} />
-                    <span className="truncate text-xs font-bold uppercase tracking-wide text-primary">{f.nombre}</span>
+                    <span className="truncate text-xs font-bold uppercase tracking-wide text-propio">{f.nombre}</span>
                     <span className="shrink-0 text-[11px] text-muted-foreground">
                       {f.versiones.length === 1 ? t("1 versión") : t("{n} versiones", { n: f.versiones.length })}
                     </span>

@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import ReactECharts, { type EChartsReactProps } from "echarts-for-react";
 import { FUENTE_MONO_EJES, FUENTE_SANS_GRAFICOS } from "@/lib/chart-theme";
+import { conBarrasSegunAspecto } from "@/lib/barras-aspecto";
+import { useAspecto } from "@/lib/use-aspecto";
 
 /**
  * ReactECharts que sigue el ancho real de su contenedor. El componente base
@@ -53,9 +55,11 @@ export function EchartsAuto({ option, ...props }: EChartsReactProps) {
   }, []);
 
   // La fuente base del gráfico es la sans del sistema (Inter); cada gráfico
-  // puede pisarla (los números de ejes ya piden la mono por su cuenta).
+  // puede pisarla (los números de ejes ya piden la mono por su cuenta). Las
+  // barras toman la forma del aspecto («Tarjetas»: píldora).
+  const aspecto = useAspecto();
   const conFuente = {
-    ...option,
+    ...conBarrasSegunAspecto(option ?? {}, aspecto === "tarjetas"),
     textStyle: { fontFamily: FUENTE_SANS_GRAFICOS, ...(option?.textStyle ?? {}) },
   };
 

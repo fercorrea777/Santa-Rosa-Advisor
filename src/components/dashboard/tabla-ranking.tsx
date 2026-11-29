@@ -253,7 +253,7 @@ export function TablaRanking({
             key={f.clave}
             className={cn(
               "flex flex-col gap-1.5 py-3",
-              f.esPropia && "-mx-3 rounded-md bg-primary/5 px-3"
+              f.esPropia && "-mx-3 rounded-md bg-propio/5 px-3"
             )}
             onClick={ficha ? () => abrirFicha(f) : undefined}
           >
@@ -341,7 +341,7 @@ export function TablaRanking({
               <TableRow
                 key={f.clave}
                 className={cn(
-                  f.esPropia && "bg-primary/5 hover:bg-primary/10",
+                  f.esPropia && "bg-propio/5 hover:bg-propio/10",
                   ficha && "cursor-pointer"
                 )}
                 onClick={ficha ? () => abrirFicha(f) : undefined}

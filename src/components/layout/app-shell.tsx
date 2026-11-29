@@ -32,6 +32,7 @@ export function AppShell({
   embebidoPorUrl = false,
   perfil = null,
   menuPlegadoInicial = false,
+  fechaHoy,
 }: {
   children: React.ReactNode;
   /** true cuando falta ADVISOR_CLAVE, o sea que el tablero esta abierto a
@@ -51,6 +52,8 @@ export function AppShell({
   perfil?: PerfilVisible | null;
   /** Estado de la cookie del menú, leído en el servidor. */
   menuPlegadoInicial?: boolean;
+  /** «sábado, 29 de noviembre», en hora de Paraguay (la arma el layout). */
+  fechaHoy: string;
 }) {
   const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -182,6 +185,7 @@ export function AppShell({
         abierto={mobileOpen}
         refBoton={botonMenu}
         perfil={perfil}
+        fechaHoy={fechaHoy}
       />
 
       {sinClave && <AvisoSinClave />}
@@ -203,19 +207,19 @@ export function AppShell({
             cada cuadro, y se ve peor que el salto. */}
         <aside
           aria-label={t("Menú principal")}
-          className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start overflow-hidden md:flex md:flex-col"
+          className="marco-lateral sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 self-start overflow-hidden md:flex md:flex-col"
           style={{
             width: plegado ? ANCHO_MENU_PLEGADO : ANCHO_MENU,
-            // Un brillo suave arriba y un oscurecido hacia el pie, como la
-            // referencia: profundidad sin textura ni imagen. El color base
-            // sigue siendo el token —el degradado es un velo encima.
-            backgroundColor: "var(--barra)",
-            backgroundImage:
-              "radial-gradient(140% 50% at 50% 0%, rgba(255,255,255,0.07), transparent 55%), linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.25) 100%)",
-            color: "var(--barra-foreground)",
+            // Los `--menu-*` salen de globals.css: en Clásico, el navy con un
+            // brillo arriba y un oscurecido hacia el pie; en «Tarjetas», claro
+            // y sin velo.
+            backgroundColor: "var(--menu-fondo)",
+            backgroundImage: "var(--menu-velo)",
+            color: "var(--menu-texto-base)",
           }}
         >
           <MenuLateral
+            conMarca
             perfil={perfil}
             esAdmin={esAdmin}
             colapsado={plegado}
@@ -243,7 +247,7 @@ export function AppShell({
             className="fixed inset-0 transition-opacity duration-200 ease-out"
             style={{
               opacity: mobileOpen ? 1 : 0,
-              backgroundColor: "color-mix(in oklab, var(--barra) 68%, transparent)",
+              backgroundColor: "var(--menu-telon)",
             }}
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
@@ -256,13 +260,12 @@ export function AppShell({
             className="relative flex w-72 max-w-[85vw] flex-col shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
             style={{
               translate: mobileOpen ? "0" : "-100%",
-              backgroundColor: "var(--barra)",
-              backgroundImage:
-                "radial-gradient(140% 50% at 50% 0%, rgba(255,255,255,0.07), transparent 55%), linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.25) 100%)",
-              color: "var(--barra-foreground)",
+              backgroundColor: "var(--menu-fondo)",
+              backgroundImage: "var(--menu-velo)",
+              color: "var(--menu-texto-base)",
             }}
           >
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--menu-borde)] px-4">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold tracking-tight">
                   {t("Mercado Automotor PY")}
@@ -272,7 +275,7 @@ export function AppShell({
                 ref={botonCerrar}
                 variant="ghost"
                 size="icon"
-                className="size-8 text-base leading-none text-white/80 hover:bg-white/10 hover:text-white"
+                className="size-8 text-base leading-none text-[var(--menu-tenue)] hover:bg-[var(--menu-hover)] hover:text-[var(--menu-fuerte)] dark:hover:bg-[var(--menu-hover)]"
                 aria-label={t("Cerrar menú")}
                 onClick={() => setMobileOpen(false)}
               >
@@ -297,7 +300,7 @@ export function AppShell({
         <main
           id="contenido"
           tabIndex={-1}
-          className={cn("min-w-0 flex-1 p-4 outline-none md:p-6", !enCopiloto && "pb-24 md:pb-24")}
+          className={cn("marco-hoja min-w-0 flex-1 p-4 outline-none md:p-6", !enCopiloto && "pb-24 md:pb-24")}
         >
           {children}
         </main>
@@ -346,11 +349,10 @@ function AvisarAlto() {
 /**
  * Barra de marca, a todo el ancho y arriba de todo.
  *
- * Opaca y en el navy del logo, no translúcida: es la firma de Santa Rosa y
- * tiene que leerse igual sobre cualquier contenido que pase por debajo.
- * Cruza el ancho completo (rail incluido) porque si arrancara al costado
- * choca contra el rail, que es una tarjeta blanca — dos cabeceras pegadas,
- * de distinto alto y color opuesto.
+ * En Clásico es opaca y en el navy del logo: la firma de Santa Rosa, que se
+ * lee igual sobre cualquier contenido que pase por debajo. En «Tarjetas» es un
+ * bloque claro que en escritorio saluda y dice la fecha (el logo pasa arriba
+ * del menú, como en Presupuesto). Los colores salen de `--cabecera-*`.
  *
  * En el celular, donde el menú queda escondido en el cajón, la barra suma la
  * lupa (la paleta de comandos) y la cara de quien está mirando, que lleva a
@@ -363,24 +365,28 @@ function BarraMarca({
   abierto,
   refBoton,
   perfil,
+  fechaHoy,
 }: {
   onAbrirMenu: () => void;
   onBuscar: () => void;
   abierto: boolean;
   refBoton: React.RefObject<HTMLButtonElement | null>;
   perfil: PerfilVisible | null;
+  fechaHoy: string;
 }) {
   const { t } = useI18n();
+  // El acceso de emergencia no es una persona: no se lo saluda por nombre.
+  const nombre = perfil && !perfil.emergencia ? perfil.nombre.trim().split(/\s+/)[0] : null;
   return (
     <header
-      className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 px-4 shadow-[0_10px_20px_-16px_oklch(0_0_0/45%)]"
-      style={{ backgroundColor: "var(--barra)", color: "var(--barra-foreground)" }}
+      className="marco-cabecera sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 px-4 shadow-[0_10px_20px_-16px_oklch(0_0_0/45%)]"
+      style={{ backgroundColor: "var(--cabecera-fondo)", color: "var(--cabecera-texto)" }}
     >
       <Button
         ref={refBoton}
         variant="ghost"
         size="icon"
-        className="size-8 text-base leading-none text-[var(--barra-foreground)] hover:bg-white/10 hover:text-[var(--barra-foreground)] md:hidden"
+        className="size-8 text-base leading-none text-[var(--cabecera-texto)] hover:bg-[var(--cabecera-hover)] hover:text-[var(--cabecera-texto)] dark:hover:bg-[var(--cabecera-hover)] md:hidden"
         aria-label={t("Abrir menú")}
         aria-expanded={abierto}
         aria-controls="menu-movil"
@@ -390,38 +396,49 @@ function BarraMarca({
       </Button>
       <Link
         href="/"
-        className="flex min-w-0 items-center gap-3 pointer-coarse:min-h-11"
+        className="marca-cabecera flex min-w-0 items-center gap-3 pointer-coarse:min-h-11"
         aria-label={t("Mercado Automotor PY — inicio")}
       >
-        {/* El logo es negro sobre transparente; invert lo pasa a blanco
-            para el navy. brightness-0 primero, para aplanar el azul del
-            monograma y que invierta parejo en vez de salir amarillo. */}
+        {/* El logo es negro con el monograma azul; `.logo-marca` lo aplana y
+            lo invierte donde el fondo es oscuro (globals.css). */}
+        {/* En el celular no entra el logo entero: va el monograma. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- el mismo SVG del favicon: no hay nada que optimizar. */}
+        <img src="/icon.svg" alt="Santa Rosa" width={32} height={32} className="size-8 shrink-0 rounded-lg sm:hidden" />
         <Image
           src="/logo-santa-rosa.png"
           alt="Santa Rosa"
           width={311}
           height={32}
           priority
-          className="h-4 w-auto shrink-0 brightness-0 invert"
+          className="logo-marca hidden h-4 w-auto shrink-0 sm:block"
         />
-        <span className="hidden h-5 w-px shrink-0 bg-white/25 sm:block" aria-hidden="true" />
+        <span className="hidden h-5 w-px shrink-0 bg-current opacity-25 sm:block" aria-hidden="true" />
         <span className="hidden min-w-0 flex-col leading-tight sm:flex">
           <span className="truncate text-[0.7rem] font-bold uppercase tracking-[0.14em]">
             {t("Mercado Automotor")}
           </span>
           <span
             className="truncate text-[0.65rem] font-medium uppercase tracking-[0.12em]"
-            style={{ color: "var(--barra-muted)" }}
+            style={{ color: "var(--cabecera-suave)" }}
           >
             {t("Inteligencia comercial · Paraguay")}
           </span>
         </span>
       </Link>
+      <p className="saludo-cabecera min-w-0 items-baseline gap-1.5 text-sm">
+        <span className="truncate font-semibold">
+          {nombre ? t("Hola, {nombre}", { nombre }) : t("Mercado Automotor PY")}
+        </span>
+        <span className="truncate" style={{ color: "var(--cabecera-suave)" }}>
+          <span aria-hidden="true">· </span>
+          {fechaHoy}
+        </span>
+      </p>
       <div className="ml-auto flex items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"
-          className="text-[var(--barra-foreground)] hover:bg-white/10 hover:text-[var(--barra-foreground)] md:hidden"
+          className="text-[var(--cabecera-texto)] hover:bg-[var(--cabecera-hover)] hover:text-[var(--cabecera-texto)] dark:hover:bg-[var(--cabecera-hover)] md:hidden"
           aria-label={t("Buscar pantalla")}
           onClick={onBuscar}
         >
@@ -431,7 +448,7 @@ function BarraMarca({
           <Link
             href="/mi-cuenta"
             aria-label={t("Mi cuenta, {nombre}", { nombre: t(perfil.nombre) })}
-            className="grid size-10 place-items-center rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/60 md:hidden"
+            className="grid size-10 place-items-center rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] md:hidden"
           >
             <Avatar nombre={perfil.nombre} fotoUrl={perfil.fotoUrl} tamano="sm" sobre="navy" />
           </Link>

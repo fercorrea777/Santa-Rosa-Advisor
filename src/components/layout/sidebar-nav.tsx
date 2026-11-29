@@ -13,13 +13,14 @@ import { ICONOS } from "@/components/layout/iconos-nav";
 import { IconChevron } from "@/components/icons";
 import { useI18n } from "@/lib/i18n/cliente";
 
-/** El cian de la marca como relleno de estado: marca la pantalla en la que
- *  estás. Es el acento del sistema (DESIGN.md: «el acento marca estado y
- *  selección, nunca decora»), el mismo `--primary` del tema oscuro. */
-const CHIP_ACTIVO = "bg-[oklch(0.78_0.135_205)] text-[oklch(0.2_0.06_270)]";
+/** El chip de la pantalla en la que estás: en Clásico, relleno cian de la
+ *  marca; en «Tarjetas» sin relleno y con el ícono azul (`--menu-chip-activo*`). */
+const CHIP_ACTIVO = "bg-[var(--menu-chip-activo)] text-[var(--menu-chip-activo-tinta)]";
 
 /**
- * Menú lateral sobre el panel navy.
+ * Menú lateral. Los colores salen de los `--menu-*` de globals.css: navy en
+ * Clásico; en «Tarjetas», claro, sin paneles hundidos ni chips y con una
+ * rayita en vez de la píldora (`[data-pildora]`).
  *
  * Rediseño 2026-09 sobre la referencia que mandó Croman (el menú de
  * Bitrix24): cada grupo es un PANEL HUNDIDO (fondo apenas más claro que el
@@ -87,7 +88,7 @@ export function SidebarNav({
               key={grupo.titulo}
               role="group"
               aria-label={t(grupo.titulo)}
-              className="flex flex-col items-center gap-1 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
+              className="flex flex-col items-center gap-1 border-t border-[var(--menu-borde)] pt-2 first:border-t-0 first:pt-0"
             >
               {grupo.items.map((item) => (
                 <ItemPlegado
@@ -112,13 +113,12 @@ export function SidebarNav({
           return (
             // Panel hundido del grupo: el fondo apenas-más-claro es lo que
             // dibuja el contorno; no hace falta borde.
-            <div key={grupo.titulo} className="rounded-xl bg-white/[0.05] p-1.5">
+            <div key={grupo.titulo} className="rounded-xl bg-[var(--menu-grupo)] p-1.5">
               <button
                 type="button"
                 onClick={() => alternar(grupo.titulo)}
                 aria-expanded={abierto}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] outline-none transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/50 pointer-coarse:min-h-9"
-                style={{ color: "var(--barra-muted)" }}
+                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--menu-texto)] outline-none transition-colors hover:bg-[var(--menu-hover)] focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] pointer-coarse:min-h-9"
               >
                 {t(grupo.titulo)}
                 <IconChevron
@@ -181,12 +181,11 @@ function ItemExpandido({
       onClick={onNavigate}
       aria-current={activo ? "page" : undefined}
       title={item.pista ? `${t(item.label)} — ${t(item.pista)}` : t(item.label)}
-      style={activo ? undefined : { color: "var(--barra-muted)" }}
       className={cn(
         // apple-design §1: feedback de press instantáneo (active:scale a
         // 75ms) sobre el color de 200ms.
-        "relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/50 pointer-coarse:min-h-11 active:scale-[0.98] active:duration-75",
-        activo ? "font-semibold text-white" : "hover:bg-white/8 hover:text-white"
+        "relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] pointer-coarse:min-h-11 active:scale-[0.98] active:duration-75",
+        activo ? "font-semibold text-[var(--menu-fuerte)]" : "text-[var(--menu-texto)] hover:bg-[var(--menu-hover)] hover:text-[var(--menu-fuerte)]"
       )}
     >
       {activo && (
@@ -194,8 +193,9 @@ function ItemExpandido({
         // que pueda deslizarse de un ítem al otro.
         <motion.span
           layoutId="pildora-activa"
+          data-pildora=""
           aria-hidden="true"
-          className="absolute inset-0 rounded-lg bg-white/12 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+          className="absolute inset-0 rounded-lg bg-[var(--menu-activo)] [box-shadow:var(--menu-activo-sombra)]"
           transition={{ type: "spring", stiffness: 480, damping: 40 }}
         />
       )}
@@ -205,7 +205,7 @@ function ItemExpandido({
         <span
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-lg transition-colors duration-200",
-            activo ? CHIP_ACTIVO : "bg-white/[0.06]"
+            activo ? CHIP_ACTIVO : "bg-[var(--menu-chip)]"
           )}
         >
           <Icono size={16} />
@@ -215,7 +215,7 @@ function ItemExpandido({
       {!item.implementado && (
         <Badge
           variant="outline"
-          className="relative ml-2 shrink-0 border-white/25 text-[10px] font-normal text-white/70"
+          className="relative ml-2 shrink-0 border-[var(--menu-borde-fuerte)] text-[10px] font-normal text-[var(--menu-tenue)]"
         >
           {t("pronto")}
         </Badge>
@@ -244,10 +244,9 @@ function ItemPlegado({
             onClick={onNavigate}
             aria-current={activo ? "page" : undefined}
             aria-label={item.implementado ? t(item.label) : t("{label} (pronto)", { label: t(item.label) })}
-            style={activo ? undefined : { color: "var(--barra-muted)" }}
             className={cn(
-              "relative grid size-10 place-items-center rounded-xl outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/50 active:scale-[0.96] active:duration-75",
-              activo ? "text-white" : "hover:bg-white/10 hover:text-white"
+              "relative grid size-10 place-items-center rounded-xl outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] active:scale-[0.96] active:duration-75",
+              activo ? "text-[var(--menu-fuerte)]" : "text-[var(--menu-texto)] hover:bg-[var(--menu-hover)] hover:text-[var(--menu-fuerte)]"
             )}
           />
         }
@@ -255,15 +254,16 @@ function ItemPlegado({
         {activo && (
           <motion.span
             layoutId="pildora-activa-mini"
+            data-pildora=""
             aria-hidden="true"
-            className="absolute inset-0 rounded-xl bg-white/12 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+            className="absolute inset-0 rounded-xl bg-[var(--menu-activo)] [box-shadow:var(--menu-activo-sombra)]"
             transition={{ type: "spring", stiffness: 480, damping: 40 }}
           />
         )}
         <span
           className={cn(
             "relative grid size-7 place-items-center rounded-lg transition-colors duration-200",
-            activo ? CHIP_ACTIVO : "bg-white/[0.06]"
+            activo ? CHIP_ACTIVO : "bg-[var(--menu-chip)]"
           )}
         >
           <Icono size={16} />
@@ -272,7 +272,7 @@ function ItemPlegado({
           // El «pronto» de los renglones largos, reducido a un punto.
           <span
             aria-hidden="true"
-            className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-white/45"
+            className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[var(--menu-tenue)]"
           />
         )}
       </TooltipTrigger>

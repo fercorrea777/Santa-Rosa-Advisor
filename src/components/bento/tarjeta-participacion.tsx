@@ -173,7 +173,7 @@ export function TarjetaParticipacion(p: PropsParticipacion) {
         />
         <Link
           href="/market-share"
-          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/90 py-2.5 text-sm font-semibold text-[oklch(0.3_0.08_215)] outline-none transition-transform hover:bg-white focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] dark:bg-[oklch(0.2_0.04_250)] dark:text-[var(--primary)] dark:hover:bg-[oklch(0.24_0.04_250)]"
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/90 py-2.5 text-sm font-semibold text-[oklch(0.3_0.08_215)] outline-none transition-transform hover:bg-white focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] dark:bg-[oklch(0.2_0.04_250)] dark:text-[var(--propio)] dark:hover:bg-[oklch(0.24_0.04_250)]"
         >
           {t("Ver market share")} <span aria-hidden="true">→</span>
         </Link>

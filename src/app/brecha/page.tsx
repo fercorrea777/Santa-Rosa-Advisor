@@ -148,7 +148,7 @@ export default async function BrechaPage({
 
       <div
         data-revelar=""
-        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-16 sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
+        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-(--tope-pegajoso) sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
       >
         <SelectorFuente porDefecto="ambas" fuente="ambas" conAmbas aclaracion={aclaracion} />
         <div className="min-w-0 sm:flex-1">
@@ -348,7 +348,7 @@ async function UnaFuente({
 
       <div
         data-revelar=""
-        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-16 sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
+        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-(--tope-pegajoso) sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
       >
         <SelectorFuente porDefecto="ambas" fuente={fuente} conAmbas aclaracion={aclaracion} />
         <div className="min-w-0 sm:flex-1">
@@ -432,7 +432,7 @@ async function TablaBrechaMarcas({
             <div
               key={r.marca}
               className={cn("flex items-center justify-between gap-2 py-2",
-                r.esPropia && "-mx-3 rounded-md bg-primary/5 px-3")}
+                r.esPropia && "-mx-3 rounded-md bg-propio/5 px-3")}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <LogoMarca marca={r.marca} />
@@ -462,7 +462,7 @@ async function TablaBrechaMarcas({
             </TableHeader>
             <TableBody>
               {filas.map((r) => (
-                <TableRow key={r.marca} className={r.esPropia ? "bg-primary/5" : undefined}>
+                <TableRow key={r.marca} className={r.esPropia ? "bg-propio/5" : undefined}>
                   <TableCell className="font-medium">
                     <span className="inline-flex items-center gap-2">
                       <LogoMarca marca={r.marca} />

@@ -238,7 +238,7 @@ export default async function MercadoPage({
           dos tarjetas por donde asomaría el contenido de atrás. */}
       <div
         data-revelar=""
-        className="barra-pegajosa relative -mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-16 sm:z-30 sm:flex-row sm:flex-wrap sm:items-end"
+        className="barra-pegajosa relative -mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-(--tope-pegajoso) sm:z-30 sm:flex-row sm:flex-wrap sm:items-end"
       >
         {/* Fondo y sombra solo cuando la barra está pegada arriba (ver
             .barra-pegajosa en globals.css). El fondo es opaco: el texto que

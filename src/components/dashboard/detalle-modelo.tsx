@@ -169,9 +169,9 @@ export function DetalleModeloDialog({
                       </TableHeader>
                       <TableBody>
                         {d.competidores.map((c) => (
-                          <TableRow key={`${c.marca}|${c.modelo}`} className={cn(c.esPropia && "bg-primary/5")}>
+                          <TableRow key={`${c.marca}|${c.modelo}`} className={cn(c.esPropia && "bg-propio/5")}>
                             <TableCell>
-                              <span className={cn("font-medium", c.esPropia && "text-primary")}>{c.modelo}</span>
+                              <span className={cn("font-medium", c.esPropia && "text-propio")}>{c.modelo}</span>
                               <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <LogoMarca marca={c.marca} />
                                 {c.marca}

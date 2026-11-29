@@ -11,6 +11,8 @@ import { vigenciaDe } from "@/lib/auth/vigencia";
 import { perfilDe } from "@/lib/auth/perfil";
 import { leerSesion, NOMBRE_COOKIE } from "@/lib/auth/sesion";
 import { COOKIE_MENU, MENU_PLEGADO } from "@/lib/menu";
+import { COOKIE_ASPECTO, leerAspecto } from "@/lib/aspecto";
+import { hoyEnAsuncion } from "@/lib/i18n/formatos";
 import { getI18n, getMensajesCliente } from "@/lib/i18n/servidor";
 import { ProveedorI18n } from "@/lib/i18n/cliente";
 
@@ -125,12 +127,23 @@ export default async function RootLayout({
   const embebidoPorUrl = (await headers()).get("x-advisor-embed") === "1";
   // El idioma sale de la cookie `advisor_idioma` (castellano si no hay). Los
   // componentes de cliente reciben, en inglés, solo las frases que usan.
-  const { idioma } = await getI18n();
+  const { idioma, fmt } = await getI18n();
   const mensajes = await getMensajesCliente(idioma);
+  // El aspecto del marco (DESIGN.md, «Dos aspectos»): va como atributo en
+  // <html> desde el servidor, así no parpadea.
+  const aspecto = leerAspecto(almacen.get(COOKIE_ASPECTO)?.value, { embebido: embebidoPorUrl });
+  // La fecha del saludo, en el día de Paraguay (ver hoyEnAsuncion).
+  const fechaHoy = new Intl.DateTimeFormat(fmt.locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${hoyEnAsuncion()}T12:00:00Z`));
 
   return (
     <html
       lang={idioma}
+      data-aspecto={aspecto}
       data-scroll-behavior="smooth"
       className={`${sans.variable} ${mono.variable} h-full antialiased`}
       suppressHydrationWarning
@@ -152,6 +165,7 @@ export default async function RootLayout({
                 embebidoPorUrl={embebidoPorUrl}
                 perfil={perfil}
                 menuPlegadoInicial={menuPlegadoInicial}
+                fechaHoy={fechaHoy}
               >
                 {children}
               </AppShell>

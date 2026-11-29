@@ -229,7 +229,7 @@ export default async function PortafolioPage({
 
       <div
         data-revelar=""
-        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-16 sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
+        className="-mx-1 flex flex-col gap-3 rounded-xl px-1 py-1 sm:sticky sm:top-(--tope-pegajoso) sm:z-30 sm:flex-row sm:flex-wrap sm:items-start sm:bg-background/85 sm:backdrop-blur-md"
       >
         <SelectorFuente porDefecto="ambas" fuente={vista} conAmbas aclaracion={aclaracion} />
         <div className="min-w-0 sm:flex-1">
@@ -245,7 +245,7 @@ export default async function PortafolioPage({
       <section className="flex flex-wrap items-center gap-3">
         <Marca marca={marca} tamano="lg" claseNombre="text-2xl font-bold tracking-tight" />
         {propias.has(marca) && (
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+          <span className="rounded-full bg-propio/5 px-2.5 py-0.5 text-xs font-semibold text-propio ring-1 ring-inset ring-propio/25">
             {t("marca propia")}
           </span>
         )}

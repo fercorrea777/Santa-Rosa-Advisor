@@ -71,8 +71,9 @@ export function FiltroPeriodo({
   const hasta = Math.min(Number(leer("hasta")) || topeMes, topeMes);
 
   return (
-    // top-16 = los 56px del header de la app + 8px de aire. z-30 la deja por
-    // debajo del header (z-40) y del drawer móvil (z-50). La tarjeta es opaca
+    // --tope-pegajoso = la cabecera de la app + 8px de aire (cambia con el
+    // aspecto). z-30 la deja por debajo del header (z-40) y del drawer móvil
+    // (z-50). La tarjeta es opaca
     // (bg-card), así que el contenido pasa por detrás sin transparentarse; la
     // sombra la despega del texto que scrollea abajo.
     //
@@ -84,9 +85,10 @@ export function FiltroPeriodo({
       // consulta, y sin señal parecía que el clic se había perdido.
       aria-busy={pendiente}
       data-revelar=""
+      data-slot="barra-filtros"
       className={cn(
         "relative flex flex-wrap items-end gap-x-5 gap-y-2 rounded-lg border bg-card px-4 py-2.5",
-        pegajoso && "barra-pegajosa sm:sticky sm:top-16 sm:z-30"
+        pegajoso && "barra-pegajosa sm:sticky sm:top-(--tope-pegajoso) sm:z-30"
       )}
     >
       {/* La sombra aparece solo cuando la barra está pegada arriba (ver

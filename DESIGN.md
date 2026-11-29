@@ -8,6 +8,71 @@ acceso.
 
 Register: **product**. La decoración vive en los bordes; nunca encima del dato.
 
+## Dos aspectos: «Tarjetas» (por defecto) y «Clásico»
+
+Pedido de Croman (29/11/2026): «mejorar la UI, usar lo mismo que en
+Presupuesto». Es el aspecto **«Tarjetas»** de Presupuesto (27/11/2026, tomado
+de la plantilla «Fernly» de 21st.dev: su lenguaje, no su código). Pasa a ser el
+**por defecto**; el de siempre queda como **«Clásico»**.
+
+- Se elige al pie del menú lateral («Aspecto: Tarjetas · Clásico»). Es una
+  cookie (`advisor_aspecto`) que el layout lee en el servidor y escribe
+  `<html data-aspecto="tarjetas">` antes de pintar: no parpadea. Es un atributo
+  y no una clase para no pisar el `dark` de next-themes.
+- Embebido (`?embed=1`, el iframe de presentacion.santarosa.lat) va siempre en
+  Clásico: ahí manda el tablero de afuera.
+- **Todo lo propio de «Tarjetas» cuelga de `[data-aspecto="tarjetas"]`** en
+  `globals.css`, enganchado en los mismos `data-slot` y clases (`marco-*`,
+  `tile-*`). Clásico no cambia.
+
+### Los datos no cambian de color al cambiar de aspecto
+
+`--propio` es el color de **lo nuestro** (Santa Rosa y sus marcas) en tablas,
+etiquetas, barras de facturado y el treemap: el cian de siempre en los dos
+aspectos. `--primary` es el acento de **interfaz** (botones, selección, foco):
+cian en Clásico, **azul marino Santa Rosa** en «Tarjetas». Los ocho `--chart-*`
+tampoco cambian. Pintar un dato propio con `primary` es un error: en «Tarjetas»
+saldría azul y se confundiría con el grupo 1.
+
+### Tokens de «Tarjetas»
+
+| Rol | Claro | Oscuro |
+|---|---|---|
+| Fondo de la página | `#e9ebf0` | `#090c13` |
+| Bloques del marco y hoja | `#f5f6f9` | `#10141e` |
+| Tarjeta | `#fdfdfe` | `#171c29` |
+| Acento de interfaz (`--primary`) | `#1e2a78` | `#a5b4ff` |
+| Rayita de la sección activa | `#1e2a78` | `#8fa2ff` |
+| Cifra destacada | degradado `#26368f → #141c52` con brillo abajo a la derecha | igual |
+
+- **Marco:** cabecera, barra lateral y hoja de contenido son tres bloques
+  redondos (26 px) y opacos, a 12 px de los bordes (8 px en el celular). Sin
+  vidrio ni desenfoque.
+- **Cabecera:** en escritorio saluda («Hola, Angel») y dice la fecha de hoy en
+  Paraguay; el logo pasa arriba de la barra lateral. En el celular conserva el
+  logo.
+- **Barra lateral:** blanca (azul noche en oscuro), con las secciones como
+  rótulos chicos, sin paneles hundidos ni cuadritos detrás de los íconos. La
+  pantalla activa: rayita de 4 × 24 px a la izquierda, texto fuerte e ícono en
+  azul; sin píldora.
+- **Tarjetas:** 20 px de radio, sin borde, sombra corta. El encabezado de tabla
+  lleva un tinte suave.
+- **Una sola cifra destacada por vista**: la tile `tinta` (o la de
+  participación propia, `tile-acento`) va en el degradado azul. Los tintes por
+  familia (azul, verde, ámbar) se conservan: dicen qué dato es.
+- **Controles en píldora** (botones, selección de fuente).
+- **Gráficos:** las barras no apiladas en píldora y el plan (lo que no pasó
+  todavía) rayado. Los colores de las series son los mismos.
+- Radio mayor que el de Clásico (20 px contra 13): una tabla va siempre dentro
+  del relleno de su tarjeta, nunca pegada al borde.
+
+## Subir datos (`/cargas/subir`)
+
+Lo que cambia antes de publicar **nunca queda cortado**: con la caja angosta
+(celular, o 1024 px con el menú) cada dato es una ficha; con lugar, una tabla
+con el origen del archivo debajo del nombre. La medida es la de la caja (consulta
+de contenedor), no la de la pantalla.
+
 ## La escena que manda
 
 Del PRODUCT.md: se usa en dos situaciones a la vez — **notebook a un metro** y
@@ -23,9 +88,10 @@ para la sala de reuniones y el proyector. Ninguno es el otro invertido: cada uno
 tiene sus propios tokens, y el claro es una variante técnica fría (nada de crema
 ni beige).
 
-## Tokens
+## Tokens (Clásico)
 
-Todo en OKLCH, en `src/app/globals.css`.
+Todo en OKLCH, en `src/app/globals.css`. «Tarjetas» pisa los de superficie y el
+acento (tabla de arriba); el resto es común.
 
 | Rol | Oscuro | Claro |
 |---|---|---|
@@ -164,7 +230,7 @@ participación de las marcas propias, nuestras marcas (pila de tarjetas) y la
 estacionalidad (radar).
 
 - **Color = qué es, no cuánto**: matriculaciones `--chart-1` (azul), importaciones
-  `--chart-4` (ámbar), lo propio `--primary` (cian). El treemap pinta por **grupo
+  `--chart-4` (ámbar), lo propio `--propio` (cian en los dos aspectos). El treemap pinta por **grupo
   importador** (`bento-g-*`, contraste verificado en claro y oscuro) y cada marca
   propia lleva su matiz en OKLCH.
 - La franja interanual **diverge desde una línea cero**, y la subida/bajada lleva

@@ -3,6 +3,7 @@
 import { EchartsAuto } from "@/components/charts/echarts-auto";
 import { TOOLTIP_BASE, useChartTheme } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
+import { useAspecto } from "@/lib/use-aspecto";
 
 export interface MesPlan {
   mes: number;
@@ -38,6 +39,11 @@ export function PlanVsFacturadoChart({
   const { t, fmt } = useI18n();
   const { formatUnidades, mesCorto } = fmt;
   const theme = useChartTheme();
+  // En «Tarjetas», el plan (lo que todavía no es venta) va rayado.
+  const rayado =
+    useAspecto() === "tarjetas"
+      ? { decal: { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 4], rotation: -Math.PI / 4, color: theme.text } }
+      : { decal: null };
   const cerrados = meses.filter((m) => m.cerrado);
   const option = {
     animationDuration: 500,
@@ -74,7 +80,7 @@ export function PlanVsFacturadoChart({
         name: etiquetaPlan ?? t("Plan vigente"),
         type: "bar" as const,
         data: meses.map((m) => m.plan),
-        itemStyle: { color: theme.axis, borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: theme.axis, borderRadius: [4, 4, 0, 0], ...rayado },
         barGap: "10%",
         markArea: cerrados.length
           ? {
@@ -115,7 +121,7 @@ export function PlanVsFacturadoChart({
         name: etiquetaReal ?? t("Facturado (Cars)"),
         type: "bar" as const,
         data: meses.map((m) => m.facturado),
-        itemStyle: { color: theme.primary, borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: theme.propio, borderRadius: [4, 4, 0, 0] },
       },
     ],
   };

@@ -34,11 +34,11 @@ const TONOS: Record<TonoAvatar, string> = {
   rosa: "bg-[var(--chip-pink)] text-[var(--chip-pink-fg)]",
 };
 
-/** Sobre el navy de la marca (menú y barra de arriba): el acento claro se ve,
- *  el oscuro del tema claro se perdía contra el fondo. */
+/** Sobre el marco (menú y barra de arriba): sale de `--menu-avatar-*`, porque
+ *  el marco es navy en Clásico y claro en «Tarjetas». */
 const TONOS_NAVY: Record<TonoAvatar, string> = {
   ...TONOS,
-  acento: "bg-[oklch(0.78_0.135_205/0.24)] text-[oklch(0.9_0.08_205)]",
+  acento: "bg-[var(--menu-avatar-fondo)] text-[var(--menu-avatar-tinta)]",
 };
 
 export function Avatar({
@@ -63,7 +63,7 @@ export function Avatar({
       aria-hidden="true"
       className={cn(
         "relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold leading-none",
-        sobre === "navy" ? "ring-1 ring-white/25" : "ring-1 ring-border",
+        sobre === "navy" ? "ring-1 ring-[var(--menu-borde-fuerte)]" : "ring-1 ring-border",
         TAMANOS[tamano],
         !hayFoto && tonos[tonoDe(nombre)],
         className

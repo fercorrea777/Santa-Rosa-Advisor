@@ -107,7 +107,7 @@ export async function TablaGrupos({ filas, anioAnterior }: { filas: FilaGrupo[];
         {filas.map((f) => (
           <li
             key={f.grupo}
-            className={cn("flex flex-col gap-1.5 py-3", f.esPropio && "-mx-3 rounded-md bg-primary/5 px-3")}
+            className={cn("flex flex-col gap-1.5 py-3", f.esPropio && "-mx-3 rounded-md bg-propio/5 px-3")}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
@@ -162,7 +162,7 @@ export async function TablaGrupos({ filas, anioAnterior }: { filas: FilaGrupo[];
           </TableHeader>
           <TableBody>
             {filas.map((f) => (
-              <TableRow key={f.grupo} className={cn(f.esPropio && "bg-primary/5 hover:bg-primary/10")}>
+              <TableRow key={f.grupo} className={cn(f.esPropio && "bg-propio/5 hover:bg-propio/10")}>
                 <TableCell className="align-top tabular-nums text-muted-foreground">{f.posicion}</TableCell>
                 <TableCell className="align-top">
                   <span className="flex items-center gap-2 font-medium">

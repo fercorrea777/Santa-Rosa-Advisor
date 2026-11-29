@@ -63,7 +63,8 @@ export interface ColumnaMapa {
 
 /** 0% nada; 30% o más, el tope. La misma escala en el mapa y en la leyenda. */
 export const tinte = (share: number) =>
-  share > 0 ? `color-mix(in oklch, var(--primary) ${Math.min(45, Math.round(share * 150))}%, transparent)` : undefined;
+  // i18n-ignore (valor de CSS: --propio es el nombre del token)
+  share > 0 ? `color-mix(in oklch, var(--propio) ${Math.min(45, Math.round(share * 150))}%, transparent)` : undefined;
 
 /** Mismas varas que lecturaCasillero (bandas.ts). "Entrar" se mide contra el
  *  mercado; "defender", contra nuestro propio volumen: el grupo tiene ~6% del
@@ -444,9 +445,9 @@ function DetalleCasillero({
                   </TableHeader>
                   <TableBody>
                     {celda.modelos.map((m) => (
-                      <TableRow key={`${m.marca}|${m.modelo}`} className={cn(m.esPropia && "bg-primary/5")}>
+                      <TableRow key={`${m.marca}|${m.modelo}`} className={cn(m.esPropia && "bg-propio/5")}>
                         <TableCell>
-                          <span className={cn("font-medium", m.esPropia && "text-primary")}>{m.modelo}</span>
+                          <span className={cn("font-medium", m.esPropia && "text-propio")}>{m.modelo}</span>
                           <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <LogoMarca marca={m.marca} />
                             {m.marca}

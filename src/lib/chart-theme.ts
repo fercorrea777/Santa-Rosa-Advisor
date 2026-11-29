@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { useAspecto } from "@/lib/use-aspecto";
 
 export interface ChartTheme {
   series: string[]; // paleta --chart-1..5
-  primary: string;
+  primary: string; // acento de interfaz (cambia con el aspecto)
+  propio: string; // lo nuestro (--propio): el mismo en los dos aspectos
   positive: string;
   negative: string;
   axis: string; // color de ejes/lineas
@@ -32,6 +34,7 @@ const FALLBACK: ChartTheme = {
   // blanco — ver el comentario en globals.css.)
   series: ["#2a78d6", "#008300", "#d9739a", "#c78700", "#19a774", "#eb6834", "#4a3aa7", "#e34948"],
   primary: "#2563eb",
+  propio: "#007a8f",
   positive: "#10b981",
   negative: "#f43f5e",
   axis: "#94a3b8",
@@ -140,9 +143,10 @@ export function ejeValor(theme: ChartTheme, formatter: (v: number) => string) {
   };
 }
 
-/** Lee la paleta de tokens CSS (shadcn) resuelta, y se recalcula al cambiar de tema. */
+/** Lee la paleta de tokens CSS (shadcn) resuelta, y se recalcula al cambiar de tema o de aspecto. */
 export function useChartTheme(): ChartTheme {
   const { resolvedTheme } = useTheme();
+  const aspecto = useAspecto();
   const [theme, setTheme] = useState<ChartTheme>(FALLBACK);
 
   useEffect(() => {
@@ -152,6 +156,7 @@ export function useChartTheme(): ChartTheme {
     setTheme({
       series: FALLBACK.series.map((f, i) => readVar(`--chart-${i + 1}`, f)),
       primary: readVar("--primary", FALLBACK.primary),
+      propio: readVar("--propio", FALLBACK.propio),
       positive: readVar("--color-emerald-500", "#10b981"),
       negative: readVar("--color-rose-500", "#f43f5e"),
       axis: readVar("--border", FALLBACK.axis),
@@ -160,7 +165,7 @@ export function useChartTheme(): ChartTheme {
       etiqueta: readVar("--foreground", FALLBACK.etiqueta),
       card: readVar("--card", FALLBACK.card),
     });
-  }, [resolvedTheme]);
+  }, [resolvedTheme, aspecto]);
 
   return theme;
 }

@@ -108,7 +108,7 @@ export function TablaShare({
               key={f.valor}
               className={cn(
                 "flex flex-col gap-1.5 py-3",
-                f.esPropia && "-mx-3 rounded-md bg-primary/5 px-3",
+                f.esPropia && "-mx-3 rounded-md bg-propio/5 px-3",
                 divergente(f) && "-mx-3 rounded-md bg-amber-500/8 px-3"
               )}
             >
@@ -172,7 +172,7 @@ export function TablaShare({
                 <TableRow
                   key={f.valor}
                   className={cn(
-                    f.esPropia && "bg-primary/5 hover:bg-primary/10",
+                    f.esPropia && "bg-propio/5 hover:bg-propio/10",
                     // La divergencia se marca con un tinte de fondo y un icono
                     // junto al nombre, no con una franja lateral de color.
                     divergente(f) && "bg-amber-500/8"

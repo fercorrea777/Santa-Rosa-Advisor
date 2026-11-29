@@ -47,7 +47,7 @@ export function SelectorIdioma({
       aria-busy={pendiente}
       className={cn(
         "inline-flex h-8 items-center rounded-lg p-0.5 pointer-coarse:h-11",
-        sobre === "navy" ? "bg-white/10" : "bg-muted",
+        sobre === "navy" ? "bg-[var(--cabecera-pastilla)]" : "bg-muted",
         pendiente && "opacity-70",
         className
       )}
@@ -67,14 +67,14 @@ export function SelectorIdioma({
               "h-7 min-w-8 rounded-md px-2 text-[11px] font-semibold tracking-wide outline-none transition-colors pointer-coarse:h-9 pointer-coarse:min-w-10",
               "focus-visible:ring-2",
               sobre === "navy"
-                ? "focus-visible:ring-[var(--barra-foreground)]/60"
+                ? "focus-visible:ring-[var(--menu-foco)]"
                 : "focus-visible:ring-ring",
               activo
                 ? sobre === "navy"
-                  ? "bg-white text-[var(--barra)]"
+                  ? "bg-[var(--cabecera-activo-fondo)] text-[var(--cabecera-activo-texto)]"
                   : "bg-background text-foreground shadow-sm"
                 : sobre === "navy"
-                  ? "text-white/75 hover:text-white"
+                  ? "text-[var(--cabecera-inactivo-texto)] hover:text-[var(--cabecera-texto)]"
                   : "text-muted-foreground hover:text-foreground"
             )}
           >

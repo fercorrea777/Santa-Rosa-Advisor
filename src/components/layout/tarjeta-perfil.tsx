@@ -10,7 +10,7 @@ import { IconSalir } from "@/components/icons";
 import { useI18n } from "@/lib/i18n/cliente";
 
 const BOTON_SALIR =
-  "grid size-9 shrink-0 place-items-center rounded-lg text-white/65 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/60 pointer-coarse:size-11";
+  "grid size-9 shrink-0 place-items-center rounded-lg text-[var(--menu-tenue)] outline-none transition-colors hover:bg-[var(--menu-hover)] hover:text-[var(--menu-fuerte)] focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] pointer-coarse:size-11";
 
 /**
  * La persona que está mirando, arriba del menú: foto, nombre, rol, un enlace a
@@ -43,7 +43,7 @@ export function TarjetaPerfil({
                 href="/mi-cuenta"
                 onClick={onNavigate}
                 aria-label={t("Mi cuenta, {nombre}", { nombre: t(perfil.nombre) })}
-                className="grid size-10 place-items-center rounded-xl outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/60"
+                className="grid size-10 place-items-center rounded-xl outline-none transition-colors hover:bg-[var(--menu-hover)] focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)]"
               />
             }
           >
@@ -71,17 +71,17 @@ export function TarjetaPerfil({
   }
 
   return (
-    <div className="mx-2 mt-3 flex items-center gap-0.5 rounded-xl bg-white/[0.06] p-1.5 ring-1 ring-inset ring-white/10">
+    <div className="mx-2 mt-3 flex items-center gap-0.5 rounded-xl bg-[var(--menu-superficie)] p-1.5 ring-1 ring-inset ring-[var(--menu-borde)]">
       <Link
         href="/mi-cuenta"
         onClick={onNavigate}
         title={t("Mi cuenta")}
-        className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-[var(--barra-foreground)]/60 pointer-coarse:min-h-11"
+        className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 outline-none transition-colors hover:bg-[var(--menu-hover)] focus-visible:ring-2 focus-visible:ring-[var(--menu-foco)] pointer-coarse:min-h-11"
       >
         <Avatar nombre={perfil.nombre} fotoUrl={perfil.fotoUrl} tamano="md" sobre="navy" />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-semibold text-white">{t(perfil.nombre)}</span>
-          <span className="block truncate text-[11px] text-[var(--barra-muted)]">
+          <span className="block truncate text-[13px] font-semibold text-[var(--menu-fuerte)]">{t(perfil.nombre)}</span>
+          <span className="block truncate text-[11px] text-[var(--menu-texto)]">
             {t(perfil.rolEtiqueta)}
             {perfil.emergencia && ` · ${t("emergencia")}`}
           </span>
