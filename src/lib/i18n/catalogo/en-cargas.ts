@@ -85,6 +85,7 @@ const EN: Record<string, string> = {
   "1 mes ya publicado cambia de cifra": "1 already published month changes figures",
   "1 aviso de la ingesta (no frena)": "1 ingest warning (does not block)",
   "Esta carga se descartó.": "This upload was discarded.",
+  "«{valor}» trae los signos < o >: corregilo en el Excel y volvé a subirlo.": "“{valor}” contains the < or > characters: fix it in the spreadsheet and upload it again.",
   "hasta {periodo}": "through {periodo}",
 
   // --- src/components/cargas/textos.ts

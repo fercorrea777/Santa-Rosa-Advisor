@@ -5,6 +5,7 @@ import {
   etiquetaValor, FUENTE_MONO_EJES, TOOLTIP_BASE, useChartTheme,
 } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface SerieAnio {
   /** Nombre de la serie. Normalmente el año, pero tambien se usa para
@@ -100,12 +101,12 @@ export function SerieAniosChart({
           .map(
             (p) =>
               `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;line-height:1.7">` +
-              `<span style="display:flex;align-items:center;gap:6px">${p.marker}${p.seriesName}</span>` +
+              `<span style="display:flex;align-items:center;gap:6px">${p.marker}${escaparHtml(p.seriesName)}</span>` +
               `<span style="font-variant-numeric:tabular-nums;font-weight:600">${valorTexto(p.value)}</span>` +
               `</div>`
           )
           .join("");
-        return `<div style="font-weight:600;margin-bottom:2px">${cabecera}</div>${cuerpo}`;
+        return `<div style="font-weight:600;margin-bottom:2px">${escaparHtml(cabecera)}</div>${cuerpo}`;
       },
     },
     legend: {

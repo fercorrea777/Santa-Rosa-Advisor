@@ -4,6 +4,7 @@ import { EchartsAuto } from "@/components/charts/echarts-auto";
 import { useFiltroUrl } from "@/lib/filtro-url";
 import { FUENTE_MONO_EJES, TOOLTIP_BASE, useChartTheme } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface Barra {
   nombre: string;
@@ -50,7 +51,7 @@ export function BarrasFiltroChart({
       ...TOOLTIP_BASE,
       trigger: "item",
       formatter: (p: { name: string; value: number }) =>
-        `${nombreVisible(p.name)}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")}<br/>` +
+        `${escaparHtml(nombreVisible(p.name))}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")}<br/>` +
         `<span style="font-size:11px;opacity:.75">${activos.includes(p.name) ? t("Clic para quitar el filtro") : t("Clic para filtrar")}</span>`,
     },
     xAxis: {

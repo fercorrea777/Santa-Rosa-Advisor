@@ -11,6 +11,7 @@ import { TOOLTIP_BASE, useChartTheme } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
 import type { ModeloBatalla } from "@/lib/informes/batalla";
 import { cn } from "@/lib/utils";
+import { escaparHtml } from "@/lib/escapar-html";
 
 /**
  * El bubble chart del equipo de producto, tal cual lo arma en su Excel
@@ -208,9 +209,9 @@ function Batalla({
         name: string;
         data: { marca: string; medidas: string; matriculaciones: number; importaciones: number; value: number[] };
       }) =>
-        `<b>${p.data.marca}</b> · ${p.name}<br/>` +
+        `<b>${escaparHtml(p.data.marca)}</b> · ${escaparHtml(p.name)}<br/>` +
         `US$ ${formatUnidades(p.data.value[1])}` +
-        (p.data.medidas ? ` · ${p.data.medidas}` : "") +
+        (p.data.medidas ? ` · ${escaparHtml(p.data.medidas)}` : "") +
         `<br/>${t("{imp} import. · {mat} matric.", { imp: formatUnidades(p.data.importaciones), mat: formatUnidades(p.data.matriculaciones) })}`,
     },
     xAxis: {

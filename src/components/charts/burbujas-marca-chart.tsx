@@ -8,6 +8,7 @@ import {
   claveModelo, detalleDeFicha, type DetalleModelo, type ModeloFicha,
 } from "@/lib/cadam/bandas";
 import { useI18n } from "@/lib/i18n/cliente";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface Burbuja {
   marca: string;
@@ -151,7 +152,7 @@ export function BurbujasMarcaChart({
         value: number[];
         data: { marca: string; anterior: number; real: number; recortada: boolean };
       }) =>
-        `<b>${p.data.marca}</b> · ${p.name}<br/>` +
+        `<b>${escaparHtml(p.data.marca)}</b> · ${escaparHtml(p.name)}<br/>` +
         `${t("{n} u.", { n: formatUnidades(p.value[2]) })} ` +
         `<span style="opacity:.7">${t("(antes {n})", { n: formatUnidades(p.data.anterior) })}</span><br/>` +
         `<b>${p.data.real >= 0 ? "+" : ""}${decimal(p.data.real, 1)}%</b> ${t("vs. año anterior")}` +

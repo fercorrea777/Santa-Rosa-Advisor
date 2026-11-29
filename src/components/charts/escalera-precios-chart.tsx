@@ -3,6 +3,7 @@
 import { EchartsAuto } from "@/components/charts/echarts-auto";
 import { FUENTE_MONO_EJES, TOOLTIP_BASE, useChartTheme } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface PeldanoPrecio {
   modelo: string;
@@ -67,9 +68,9 @@ export function EscaleraPreciosChart({
           ? t("{n} versión con precio · {u} {fuente}", vars)
           : t("{n} versiones con precio · {u} {fuente}", vars);
         return (
-          `<b>${f.modelo}</b> · ${t(f.clase)}<br/>` +
+          `<b>${escaparHtml(f.modelo)}</b> · ${escaparHtml(t(f.clase))}<br/>` +
           `${f.hasta > f.desde ? t("{desde} a {hasta}", { desde: usd(f.desde), hasta: usd(f.hasta) }) : usd(f.desde)}` +
-          `<br/><span style="font-size:11px;opacity:.75">${versiones}</span>`
+          `<br/><span style="font-size:11px;opacity:.75">${escaparHtml(versiones)}</span>`
         );
       },
     },

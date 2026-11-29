@@ -11,6 +11,7 @@ import {
   ORDEN_TECNOLOGIA, SIN_CLASIFICAR, SIN_DATO_TECNOLOGIA,
 } from "@/lib/informes/segmento-version";
 import { cn } from "@/lib/utils";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface BurbujaPrecio {
   marca: string;
@@ -376,9 +377,9 @@ export function BurbujasPrecioChart({
           .filter(Boolean)
           .join(" · ");
         return (
-          `<b>${p.data.marca}</b> · ${p.name}<br/>` +
-          (contexto ? `${contexto}<br/>` : "") +
-          `${p.data.moneda} ${formatUnidades(p.value[1])}<br/>` +
+          `<b>${escaparHtml(p.data.marca)}</b> · ${escaparHtml(p.name)}<br/>` +
+          (contexto ? `${escaparHtml(contexto)}<br/>` : "") +
+          `${escaparHtml(p.data.moneda)} ${formatUnidades(p.value[1])}<br/>` +
           t("{n} u. en el período", { n: formatUnidades(p.value[2]) })
         );
       },

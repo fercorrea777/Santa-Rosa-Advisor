@@ -94,6 +94,8 @@ export function textoAviso(aviso: Aviso, t: T, fmt: Formatos): string {
       return t("No hay nada nuevo: con estos archivos los datos quedan iguales.");
     case "mes_cambia":
       return t("{fuente}: {mes} pasa de {antes} a {despues} unidades.", { fuente: fuente(), mes: periodo("mes"), antes: unidades("antes"), despues: unidades("despues") });
+    case "caracteres":
+      return t("«{valor}» trae los signos < o >: corregilo en el Excel y volvé a subirlo.", { valor: s("valor") });
     case "vacia":
       return t("No hay ningún archivo en esta carga.");
     default:

@@ -4,6 +4,7 @@ import { EchartsAuto } from "@/components/charts/echarts-auto";
 import { useFiltroUrl } from "@/lib/filtro-url";
 import { TOOLTIP_BASE, useChartTheme } from "@/lib/chart-theme";
 import { useI18n } from "@/lib/i18n/cliente";
+import { escaparHtml } from "@/lib/escapar-html";
 
 export interface Parte {
   nombre: string;
@@ -111,7 +112,7 @@ export function DistribucionChart({
       ...TOOLTIP_BASE,
       trigger: "item",
       formatter: (p: { name: string; value: number }) =>
-        `${etiqueta(p.name)}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")} · <b>${pct(p.value)}</b>` +
+        `${escaparHtml(etiqueta(p.name))}<br/><b>${formatUnidades(p.value)}</b> ${t("u.")} · <b>${pct(p.value)}</b>` +
         (param && p.name !== nombreOtros
           ? `<br/><span style="font-size:11px;opacity:.75">${
               activos.includes(p.name) ? t("Clic para quitar el filtro") : t("Clic para filtrar")

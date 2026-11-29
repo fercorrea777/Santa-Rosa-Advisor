@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n/cliente";
 import { N_ } from "@/lib/i18n/traducir";
 import type { PuntoRentabilidad } from "@/lib/informes/rentabilidad";
 import { cn } from "@/lib/utils";
+import { escaparHtml } from "@/lib/escapar-html";
 
 type EjeX = "ticket" | "margen" | "margenPct";
 
@@ -224,8 +225,8 @@ export function BurbujasRentabilidadChart({
       formatter: (p: { seriesName: string; data: { punto: PuntoRentabilidad } }) => {
         const d = p.data.punto;
         return (
-          `<b>${d.marca}</b> · ${d.nombre}` +
-          (d.aproximado && d.detalle ? `<br/><span style="opacity:.7">Cars: ${d.detalle}</span>` : d.detalle ? `<br/><span style="opacity:.7">${d.detalle}</span>` : "") +
+          `<b>${escaparHtml(d.marca)}</b> · ${escaparHtml(d.nombre)}` +
+          (d.aproximado && d.detalle ? `<br/><span style="opacity:.7">Cars: ${escaparHtml(d.detalle)}</span>` : d.detalle ? `<br/><span style="opacity:.7">${escaparHtml(d.detalle)}</span>` : "") +
           `<br/>${t("<b>{n} u.</b> facturadas", { n: formatUnidades(d.unidades) })}` +
           `<br/>${t("Ticket US$ {ticket} · margen US$ {margen}", { ticket: formatUnidades(Math.round(d.ticket)), margen: formatUnidades(Math.round(d.margenUnidad)) })}` +
           (d.margenPct !== null ? ` (${formatPct(d.margenPct)})` : "") +

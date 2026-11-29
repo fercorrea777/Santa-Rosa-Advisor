@@ -335,6 +335,38 @@ def _hallazgos(db: Path, snapshot: str) -> tuple[list[dict], list[dict], list[di
     return avisos, bloqueos, confirmar
 
 
+# Tablas que no son datos del mercado: registro de la ingesta y nombres de
+# archivo (la pantalla los muestra como texto, no en gráficos).
+SIN_CONTROL_DE_TEXTO = {"carga_log", "archivos", "informes", "snapshots"}
+
+
+def _con_signos_de_html(db: Path, snapshot: str) -> list[dict]:
+    """Ningún texto del mes nuevo puede traer < o >: marcas, modelos y
+    localidades se muestran en tooltips (HTML). Ningún dato de CADAM los usa."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    bloqueos: list[dict] = []
+    try:
+        for (tabla,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall():
+            columnas = con.execute(f'PRAGMA table_info("{tabla}")').fetchall()
+            if tabla in SIN_CONTROL_DE_TEXTO or "snapshot" not in {c[1] for c in columnas}:
+                continue
+            for _, columna, *_resto in columnas:
+                if columna == "snapshot":
+                    continue
+                fila = con.execute(
+                    f'SELECT "{columna}" FROM "{tabla}" WHERE snapshot = ? AND typeof("{columna}") = \'text\' '
+                    f'AND (instr("{columna}", \'<\') > 0 OR instr("{columna}", \'>\') > 0) LIMIT 1',
+                    (snapshot,)).fetchone()
+                if fila:
+                    valor = str(fila[0])[:60]
+                    bloqueos.append(_bloqueo(
+                        "caracteres", f"«{valor}» trae los signos < o > ({tabla}.{columna}): corregilo en el Excel.",
+                        valor=valor))
+    finally:
+        con.close()
+    return bloqueos[:5]
+
+
 # --- revisar ------------------------------------------------------------------
 
 def _dir_lote(datos: Path, lote: str) -> Path:
@@ -480,7 +512,7 @@ def revisar(datos: Path, codigo: Path, lote: str) -> dict:
     revision["fuentes"] = comparar(base, actual or periodo, trabajo / "cadam.db", periodo)
     revision["avisos"], de_controles, confirmar_controles = _hallazgos(trabajo / "cadam.db", periodo)
     de_fuentes, confirmar_fuentes = _revisar_fuentes(revision["fuentes"])
-    revision["bloqueos"] = de_controles + de_fuentes
+    revision["bloqueos"] = _con_signos_de_html(trabajo / "cadam.db", periodo) + de_controles + de_fuentes
     revision["confirmar"] = confirmar_controles + confirmar_fuentes
     revision["trabajo_sha256"] = sha256(trabajo / "cadam.db")
     return terminar()

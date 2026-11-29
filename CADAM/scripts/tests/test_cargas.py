@@ -223,6 +223,25 @@ class TestRevisar(ConDatos):
         self.assertEqual([b["codigo"] for b in rev["bloqueos"]], ["sin_cambios"], rev["bloqueos"])
 
 
+class TestTextoPeligroso(ConDatos):
+    def test_un_dato_con_signos_de_html_bloquea_la_carga(self):
+        """Marcas y modelos se muestran en los gráficos: un `<img onerror>` en una celda no puede entrar."""
+        adulterado = self.dir / "import nev adulterado.xlsx"
+        libro = openpyxl.load_workbook(SEPTIEMBRE / "import nev.xlsx")
+        hoja = libro.active
+        encabezado = [str(c.value or "").strip().upper() for c in hoja[1]]
+        columna = encabezado.index("MARCA") + 1
+        hoja.cell(row=2, column=columna).value = "<img src=x onerror=alert(1)>"
+        libro.save(adulterado)
+        rutas = [SEPTIEMBRE / "base importacion.xlsx", (adulterado, "import nev.xlsx"),
+                 SEPTIEMBRE / "importacion camiones.xlsx"]
+        crear_lote(self.datos, "20261129-100000-xxxxxx", rutas)
+        revision = cargas.revisar(self.datos, REPO, "20261129-100000-xxxxxx")
+        codigos = [b["codigo"] for b in revision["bloqueos"]]
+        self.assertIn("caracteres", codigos, revision["bloqueos"])
+        self.assertIn("<", next(b for b in revision["bloqueos"] if b["codigo"] == "caracteres")["datos"]["valor"])
+
+
 class TestPublicarYDeshacer(ConDatos):
     LOTE = "20261129-110000-aaaaaa"
 

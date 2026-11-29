@@ -995,6 +995,7 @@ const EN_CLIENTE: Record<string, string> = {
   "«{archivo}» no es un Excel (.xlsx).": "“{archivo}” is not an Excel file (.xlsx).",
   "«{archivo}» no llegó completo: sacalo y subilo de nuevo.": "“{archivo}” did not arrive complete: remove it and upload it again.",
   "«{archivo}» pesa demasiado: el máximo es 9 MB.": "“{archivo}” is too big: the maximum is 9 MB.",
+  "«{valor}» trae los signos < o >: corregilo en el Excel y volvé a subirlo.": "“{valor}” contains the < or > characters: fix it in the spreadsheet and upload it again.",
   "¿Borrar a <b>{correo}</b>? No se puede deshacer.": "Delete <b>{correo}</b>? This can't be undone.",
   "¿En qué te ayudo <hoy>hoy</hoy>?": "How can I help you <hoy>today</hoy>?",
   "¿Quién ganó y quién perdió market share este año?": "Who gained and who lost market share this year?",
