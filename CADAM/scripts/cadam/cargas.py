@@ -27,9 +27,16 @@ LAS REGLAS (todas aprendidas a los golpes)
   con datos queda vacío, se bloquea.
 - Publicar es reemplazar el archivo de una (os.replace) con respaldo de la base y
   la biblioteca anteriores; deshacer los devuelve, solo si nadie tocó la base
-  después.
+  después. Antes de tocar nada se anota un diario (publicacion.json): si algo
+  falla se vuelve atrás, y si el proceso se corta, el reintento lo termina.
+- Se publica la revisión que la persona vio (el pedido la nombra), y quién
+  publicó o deshizo queda en cargas/historial.jsonl.
 - Los archivos son datos de afuera: se mira que sean un xlsx sin bomba zip antes
   de abrirlos, y todo error termina en el estado, en castellano, para la persona.
+  El detalle técnico va al registro del servidor, no a la pantalla.
+- DOS PASADAS (scripts/servidor/procesar-cargas.sh): la que abre Excel tiene la
+  base viva en solo lectura; la que publica no abre Excel. Por eso la que
+  escribe nunca sigue un enlace: la otra pudo dejarlo.
 """
 from __future__ import annotations
 
@@ -37,10 +44,13 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import subprocess
 import sys
+import time
+import traceback
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -81,6 +91,10 @@ RESPALDOS_A_GUARDAR = 10
 CAMBIO_UNIDADES = 20
 CAMBIO_FRACCION = 0.05
 INTENTOS_POR_PEDIDO = 2
+# La pasada que escribe (sin abrir Excel). «revisar» es de la otra.
+ACCIONES_QUE_ESCRIBEN = frozenset({"publicar", "deshacer", "descartar"})
+# Una copia de trabajo de una revisión que nadie publicó se borra a la semana.
+DIAS_TRABAJO = 7
 
 
 class ErrorCarga(Exception):
@@ -123,11 +137,25 @@ def leer_json(ruta: Path, defecto=None):
         return defecto
 
 
+def exigir_real(datos: Path, ruta: Path) -> Path:
+    """Ni la ruta ni ninguna carpeta entre `datos` y ella es un enlace."""
+    esperada = os.path.join(os.path.realpath(datos), os.path.relpath(os.path.abspath(ruta), os.path.abspath(datos)))
+    if os.path.realpath(ruta) != os.path.normpath(esperada):
+        raise ErrorCarga("enlace", "Hay un enlace donde tendría que haber un archivo: no se toca. "
+                                   "Avisá a quien administra el tablero.")
+    return ruta
+
+
+def _crear_nuevo(ruta: Path) -> int:
+    """Crea un archivo que no existía: nunca escribe a través de un enlace."""
+    return os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+
+
 def escribir_json(ruta: Path, valor) -> None:
     """Atómico: la app puede estar leyéndolo en este mismo momento."""
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    temporal = ruta.with_name(ruta.name + ".nuevo")
-    with open(temporal, "w", encoding="utf-8") as f:
+    temporal = ruta.with_name(f"{ruta.name}.{secrets.token_hex(6)}.nuevo")
+    with os.fdopen(_crear_nuevo(temporal), "w", encoding="utf-8") as f:
         json.dump(valor, f, ensure_ascii=False, indent=1)
     os.replace(temporal, ruta)
 
@@ -135,10 +163,11 @@ def escribir_json(ruta: Path, valor) -> None:
 def reemplazar_archivo(origen: Path, destino: Path) -> None:
     """Copia al lado y renombra encima: quien lee ve la base vieja o la nueva,
     nunca una a medio escribir."""
-    temporal = destino.with_name(destino.name + ".nueva")
-    shutil.copyfile(origen, temporal)
-    with open(temporal, "rb+") as f:
-        os.fsync(f.fileno())
+    temporal = destino.with_name(f"{destino.name}.{secrets.token_hex(6)}.nueva")
+    with open(origen, "rb") as de, os.fdopen(_crear_nuevo(temporal), "wb") as a:
+        shutil.copyfileobj(de, a)
+        a.flush()
+        os.fsync(a.fileno())
     os.chmod(temporal, 0o644)
     os.replace(temporal, destino)
 
@@ -239,8 +268,53 @@ def carpeta_inicial(codigo: Path) -> Path | None:
     return max(candidatas)[1] if candidatas else None
 
 
+def _reparar_biblioteca(biblioteca: Path) -> None:
+    """Un corte entre los dos renombres de _cambiar_biblioteca deja la vieja."""
+    vieja = biblioteca.with_name("biblioteca.vieja")
+    if not biblioteca.exists() and vieja.is_dir():
+        os.rename(vieja, biblioteca)
+
+
+def _cambiar_biblioteca(nueva: Path, biblioteca: Path) -> None:
+    """Pone la biblioteca nueva en el lugar de la otra de una."""
+    vieja = biblioteca.with_name("biblioteca.vieja")
+    shutil.rmtree(vieja, ignore_errors=True)
+    if biblioteca.exists():
+        os.rename(biblioteca, vieja)
+    os.rename(nueva, biblioteca)
+    shutil.rmtree(vieja, ignore_errors=True)
+
+
+def _restaurar_biblioteca(origen: Path, biblioteca: Path) -> None:
+    _reparar_biblioteca(biblioteca)
+    nueva = biblioteca.with_name("biblioteca.nueva")
+    shutil.rmtree(nueva, ignore_errors=True)
+    shutil.copytree(origen, nueva, symlinks=True)
+    _cambiar_biblioteca(nueva, biblioteca)
+
+
+def _actualizar_biblioteca(datos: Path, lote: str, publicacion: dict) -> None:
+    """Suma a la biblioteca los archivos subidos de esta publicación."""
+    biblioteca = _dir_biblioteca(datos)
+    _reparar_biblioteca(biblioteca)
+    nueva = biblioteca.with_name("biblioteca.nueva")
+    shutil.rmtree(nueva, ignore_errors=True)
+    shutil.copytree(biblioteca, nueva, symlinks=True)
+    indice = leer_biblioteca(nueva)
+    subidos = _dir_lote(datos, lote) / "archivos"
+    for a in publicacion["archivos"]:
+        if a["origen"] != "subido":
+            continue
+        origen = next(p for p in sorted(subidos.glob("*.xlsx")) if sha256(exigir_real(datos, p)) == a["sha256"])
+        reemplazar_archivo(origen, nueva / f"{a['tipo']}.xlsx")
+        indice[a["tipo"]] = {"nombre": a["nombre"], "sha256": a["sha256"], "lote": lote, "desde": publicacion["periodo"]}
+    escribir_json(nueva / "biblioteca.json", indice)
+    _cambiar_biblioteca(nueva, biblioteca)
+
+
 def _asegurar_biblioteca(datos: Path, codigo: Path) -> dict:
     biblioteca = _dir_biblioteca(datos)
+    _reparar_biblioteca(biblioteca)
     indice = leer_biblioteca(biblioteca)
     if indice:
         return indice
@@ -398,8 +472,10 @@ def _subidos(carpeta: Path, info: dict) -> tuple[dict[str, dict], list[dict]]:
         except ErrorCarga as e:
             bloqueos.append(e.como_dict())
             continue
-        except Exception as e:  # noqa: BLE001 — un Excel roto de cualquier forma
-            bloqueos.append(_bloqueo("no_se_abre", f"«{nombre}» no se pudo abrir: {e}", archivo=nombre))
+        except Exception:  # noqa: BLE001 — un Excel roto de cualquier forma
+            traceback.print_exc()
+            bloqueos.append(_bloqueo(
+                "no_se_abre", f"«{nombre}» no se pudo abrir: ¿está dañado o protegido con contraseña?", archivo=nombre))
             continue
         if tipo == "informe":
             bloqueos.append(_bloqueo(
@@ -426,11 +502,18 @@ def _ingestar(codigo: Path, trabajo: Path, periodo: str) -> str | None:
     if (codigo / "CADAM" / "correcciones.sql").is_file():
         comando.append("--correcciones")
     r = subprocess.run(comando, capture_output=True, text=True, cwd=trabajo, timeout=600)
-    (trabajo / "ingest.log").write_text(r.stdout + "\n--- errores ---\n" + r.stderr, encoding="utf-8")
+    with os.fdopen(_crear_nuevo(trabajo / "ingest.log"), "w", encoding="utf-8") as f:
+        f.write(r.stdout + "\n--- errores ---\n" + r.stderr)
     if r.returncode == 0:
         return None
+    print(r.stderr[-4000:], file=sys.stderr)
     lineas = [x for x in (r.stderr or r.stdout).strip().splitlines() if x.strip()]
-    return lineas[-1][:400] if lineas else f"código {r.returncode}"
+    return _sin_rutas(lineas[-1])[:400] if lineas else f"código {r.returncode}"
+
+
+def _sin_rutas(texto: str) -> str:
+    """Las rutas del servidor no van a la pantalla: queda el nombre del archivo."""
+    return re.sub(r"(?:/[^/\s'\"]+)+/", "", texto)
 
 
 def revisar(datos: Path, codigo: Path, lote: str) -> dict:
@@ -525,17 +608,48 @@ def _respaldos(datos: Path) -> list[Path]:
     return sorted(p for p in raiz.iterdir() if (p / "publicacion.json").is_file()) if raiz.is_dir() else []
 
 
+def _publicacion_cortada(datos: Path, lote: str) -> tuple[Path, dict] | None:
+    """Un diario «iniciada» de este lote cuya base ya es la nueva: hay que
+    terminarlo. Si la base nunca se cambió, el diario no sirve y se borra."""
+    for respaldo in reversed(_respaldos(datos)):
+        diario = leer_json(respaldo / "publicacion.json", {})
+        if diario.get("lote") != lote or diario.get("fase") != "iniciada" or (respaldo / "deshecho.json").exists():
+            continue
+        actual = sha256(datos / "cadam.db")
+        if actual == diario.get("sha256"):
+            return respaldo, diario
+        if actual == sha256(respaldo / "cadam.db"):
+            shutil.rmtree(respaldo)
+            return None
+        raise ErrorCarga("cambio", "La base publicada cambió después de revisar: revisá de nuevo.")
+    return None
+
+
+def _terminar_publicacion(datos: Path, lote: str, respaldo: Path, diario: dict) -> dict:
+    _actualizar_biblioteca(datos, lote, diario)
+    escribir_json(respaldo / "publicacion.json", {**diario, "fase": "completa"})
+    for viejo in _respaldos(datos)[:-RESPALDOS_A_GUARDAR]:
+        shutil.rmtree(viejo)
+    shutil.rmtree(_dir_trabajo(datos, lote), ignore_errors=True)
+    # Los archivos ya están en la biblioteca: no hace falta guardarlos dos veces.
+    shutil.rmtree(_dir_lote(datos, lote) / "archivos", ignore_errors=True)
+    return {k: diario[k] for k in ("lote", "publicado_en", "periodo", "sha256")}
+
+
 def publicar(datos: Path, lote: str) -> dict:
     _dir_lote(datos, lote)
+    cortada = _publicacion_cortada(datos, lote)
+    if cortada:
+        return _terminar_publicacion(datos, lote, *cortada)
     trabajo = _dir_trabajo(datos, lote)
-    revision = leer_json(trabajo / "revision.json")
+    revision = leer_json(exigir_real(datos, trabajo / "revision.json"))
     if not revision:
         raise ErrorCarga("sin_revision", "Primero hay que revisar la carga.")
     if revision["bloqueos"]:
         raise ErrorCarga("bloqueada", "Esta carga no se puede publicar: " + revision["bloqueos"][0]["texto"])
-    base = datos / "cadam.db"
-    if sha256(base) != revision["base_sha256"] or not (trabajo / "cadam.db").is_file() \
-            or sha256(trabajo / "cadam.db") != revision["trabajo_sha256"]:
+    base = exigir_real(datos, datos / "cadam.db")
+    nueva = exigir_real(datos, trabajo / "cadam.db")
+    if sha256(base) != revision["base_sha256"] or not nueva.is_file() or sha256(nueva) != revision["trabajo_sha256"]:
         raise ErrorCarga("cambio", "La base publicada cambió después de revisar: revisá de nuevo.")
 
     marca = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
@@ -543,26 +657,21 @@ def publicar(datos: Path, lote: str) -> dict:
     respaldo.mkdir(parents=True)
     shutil.copyfile(base, respaldo / "cadam.db")
     biblioteca = _dir_biblioteca(datos)
-    shutil.copytree(biblioteca, respaldo / "biblioteca")
-
-    reemplazar_archivo(trabajo / "cadam.db", base)
-
-    indice = leer_biblioteca(biblioteca)
-    for a in revision["archivos"]:
-        if a["origen"] != "subido":
-            continue
-        subido = _dir_lote(datos, lote) / "archivos"
-        origen = next(p for p in sorted(subido.glob("*.xlsx")) if sha256(p) == a["sha256"])
-        reemplazar_archivo(origen, biblioteca / f"{a['tipo']}.xlsx")
-        indice[a["tipo"]] = {"nombre": a["nombre"], "sha256": a["sha256"], "lote": lote, "desde": revision["periodo"]}
-    escribir_json(biblioteca / "biblioteca.json", indice)
-
-    publicacion = {"lote": lote, "publicado_en": ahora(), "periodo": revision["periodo"], "sha256": sha256(base)}
-    escribir_json(respaldo / "publicacion.json", publicacion)
-    for viejo in _respaldos(datos)[:-RESPALDOS_A_GUARDAR]:
-        shutil.rmtree(viejo)
-    shutil.rmtree(trabajo)
-    return {**publicacion, "respaldo": str(respaldo)}
+    _reparar_biblioteca(biblioteca)
+    shutil.copytree(biblioteca, respaldo / "biblioteca", symlinks=True)
+    # El diario va ANTES de tocar la base: con él, un corte se puede terminar.
+    diario = {"lote": lote, "publicado_en": ahora(), "periodo": revision["periodo"],
+              "sha256": revision["trabajo_sha256"], "archivos": revision["archivos"], "fase": "iniciada"}
+    escribir_json(respaldo / "publicacion.json", diario)
+    try:
+        reemplazar_archivo(nueva, base)
+        return _terminar_publicacion(datos, lote, respaldo, diario)
+    except Exception:
+        # Un error (disco lleno, un archivo que falta) no deja nada a medias.
+        reemplazar_archivo(respaldo / "cadam.db", base)
+        _restaurar_biblioteca(respaldo / "biblioteca", biblioteca)
+        shutil.rmtree(respaldo)
+        raise
 
 
 def deshacer(datos: Path, lote: str) -> dict:
@@ -572,14 +681,15 @@ def deshacer(datos: Path, lote: str) -> dict:
         raise ErrorCarga("no_es_la_ultima", "Solo se puede deshacer la última publicación.")
     respaldo = vigentes[-1]
     publicacion = leer_json(respaldo / "publicacion.json")
-    base = datos / "cadam.db"
-    if sha256(base) != publicacion["sha256"]:
+    base = exigir_real(datos, datos / "cadam.db")
+    actual = sha256(base)
+    anterior = exigir_real(datos, respaldo / "cadam.db")
+    # La segunda condición es un deshacer cortado: la base ya volvió.
+    if actual != publicacion["sha256"] and actual != sha256(anterior):
         raise ErrorCarga("cambio_despues", "La base cambió después de esta publicación (por ejemplo, una carga "
                                            "hecha por fuera de la web): no se puede deshacer desde acá.")
-    reemplazar_archivo(respaldo / "cadam.db", base)
-    biblioteca = _dir_biblioteca(datos)
-    shutil.rmtree(biblioteca)
-    shutil.copytree(respaldo / "biblioteca", biblioteca)
+    reemplazar_archivo(anterior, base)
+    _restaurar_biblioteca(respaldo / "biblioteca", _dir_biblioteca(datos))
     deshecho = {"lote": lote, "deshecho_en": ahora()}
     escribir_json(respaldo / "deshecho.json", deshecho)
     return deshecho
@@ -593,7 +703,7 @@ def descartar(datos: Path, lote: str) -> None:
 
 # --- los pedidos de la app ------------------------------------------------------
 
-def _atender(datos: Path, codigo: Path, lote: str, accion: str, estado: dict) -> dict:
+def _atender(datos: Path, codigo: Path, lote: str, accion: str, estado: dict, pedido: dict) -> dict:
     anterior = estado.get("estado")
     if accion == "revisar":
         if anterior in ("publicada", "deshecha", "descartada"):
@@ -603,11 +713,17 @@ def _atender(datos: Path, codigo: Path, lote: str, accion: str, estado: dict) ->
     if accion == "publicar":
         if anterior != "para_revisar":
             raise ErrorCarga("sin_revision", "Primero hay que revisar la carga.")
-        return {"estado": "publicada", "publicacion": publicar(datos, lote), "revision": estado.get("revision")}
+        vista = (estado.get("revision") or {}).get("trabajo_sha256")
+        if not vista or pedido.get("revision") != vista:
+            raise ErrorCarga("otra_revision", "La revisión cambió después de que la miraste: "
+                                              "revisá de nuevo antes de publicar.")
+        return {"estado": "publicada", "publicacion": publicar(datos, lote), "publicado_por": pedido.get("por"),
+                "revision": estado.get("revision")}
     if accion == "deshacer":
         if anterior != "publicada":
             raise ErrorCarga("no_publicada", "Solo se puede deshacer una carga publicada.")
-        return {"estado": "deshecha", "deshecho": deshacer(datos, lote),
+        return {"estado": "deshecha", "deshecho": deshacer(datos, lote), "deshecho_por": pedido.get("por"),
+                "publicado_por": estado.get("publicado_por"),
                 "publicacion": estado.get("publicacion"), "revision": estado.get("revision")}
     if accion == "descartar":
         if anterior in ("publicada", "deshecha"):
@@ -617,43 +733,95 @@ def _atender(datos: Path, codigo: Path, lote: str, accion: str, estado: dict) ->
     raise ErrorCarga("accion", f"Pedido desconocido: {accion}")
 
 
-def procesar_pendientes(datos: Path, codigo: Path) -> list[dict]:
-    """Atiende, una sola vez cada uno, los pedidos que dejó la app."""
-    atendidos = []
+def _pendientes(datos: Path):
+    """(carpeta, pedido, estado) de cada lote con un pedido sin atender."""
     raiz = datos / "cargas" / "lotes"
     for carpeta in sorted(raiz.iterdir()) if raiz.is_dir() else []:
-        if not ID_LOTE.match(carpeta.name):
+        if not ID_LOTE.match(carpeta.name) or carpeta.is_symlink():
             continue
         pedido = leer_json(carpeta / "pedido.json")
         if not isinstance(pedido, dict) or not isinstance(pedido.get("n"), int):
             continue
-        ruta_estado = carpeta / "estado.json"
-        estado = leer_json(ruta_estado, {})
-        if pedido["n"] <= estado.get("pedido_atendido", 0):
+        estado = leer_json(carpeta / "estado.json", {})
+        if not isinstance(estado, dict) or pedido["n"] <= estado.get("pedido_atendido", 0):
             continue
+        yield carpeta, pedido, estado
+
+
+def hay_pendiente(datos: Path, accion: str) -> bool:
+    return any(str(pedido.get("accion")) == accion for _c, pedido, _e in _pendientes(datos))
+
+
+def escribir_latido(datos: Path) -> None:
+    """La pantalla de carga avisa si el procesador dejó de correr."""
+    escribir_json(datos / "cargas" / "procesador.json", {"latido": ahora()})
+
+
+def podar_trabajo(datos: Path) -> None:
+    """Borra las copias de trabajo de revisiones que nadie publicó en una semana."""
+    raiz = datos / "cargas" / "trabajo"
+    limite = time.time() - DIAS_TRABAJO * 86_400
+    for carpeta in raiz.iterdir() if raiz.is_dir() else []:
+        if ID_LOTE.match(carpeta.name) and not carpeta.is_symlink() and carpeta.stat().st_mtime < limite:
+            shutil.rmtree(carpeta, ignore_errors=True)
+
+
+def _anotar(datos: Path, linea: dict) -> None:
+    """Quién pidió qué y cómo salió: una línea por pedido, solo se agrega."""
+    fd = os.open(datos / "cargas" / "historial.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+    try:
+        os.write(fd, (json.dumps(linea, ensure_ascii=False) + "\n").encode("utf-8"))
+    finally:
+        os.close(fd)
+
+
+def procesar_pendientes(datos: Path, codigo: Path, acciones=None) -> list[dict]:
+    """Atiende, una sola vez cada uno, los pedidos que dejó la app. Con
+    `acciones`, solo esas (las otras quedan para la otra pasada)."""
+    atendidos = []
+    for carpeta, pedido, estado in _pendientes(datos):
         accion = str(pedido.get("accion", ""))
+        if acciones is not None and accion in {"revisar", *ACCIONES_QUE_ESCRIBEN} and accion not in acciones:
+            continue
+        ruta_estado = carpeta / "estado.json"
+        previo = {**estado, "estado": estado.get("estado_previo", estado.get("estado"))}
         intentos = estado.get("intentos", 0) + 1 if estado.get("en_curso") == pedido["n"] else 1
         if intentos > INTENTOS_POR_PEDIDO:
-            escribir_json(ruta_estado, {**estado, "estado": "error", "pedido_atendido": pedido["n"],
-                                        "codigo": "trabado", "actualizado_en": ahora(),
-                                        "mensaje": "El procesador falló dos veces con esta carga."})
-            continue
-        # Se anota ANTES de trabajar: si el proceso se corta (memoria, tiempo),
-        # la próxima corrida sabe que este pedido ya se intentó.
-        escribir_json(ruta_estado, {**_sin_error(estado), "en_curso": pedido["n"], "intentos": intentos,
-                                    "estado_previo": estado.get("estado_previo", estado.get("estado")),
-                                    "estado": "procesando", "accion": accion, "actualizado_en": ahora()})
-        previo = {**estado, "estado": estado.get("estado_previo", estado.get("estado"))}
-        try:
-            nuevo = _atender(datos, codigo, carpeta.name, accion, previo)
-        except ErrorCarga as e:
-            nuevo = _con_error(previo, accion, e.codigo, e.texto, e.datos)
-        except Exception as e:  # noqa: BLE001 — cualquier cosa queda escrita para la persona
-            nuevo = _con_error(previo, accion, "interno", f"El procesador falló: {e}", {})
+            nuevo = _trabado(datos, carpeta.name, accion, previo, pedido)
+        else:
+            # Se anota ANTES de trabajar: si el proceso se corta (memoria, tiempo),
+            # la próxima corrida sabe que este pedido ya se intentó.
+            escribir_json(ruta_estado, {**_sin_error(estado), "en_curso": pedido["n"], "intentos": intentos,
+                                        "estado_previo": previo.get("estado"),
+                                        "estado": "procesando", "accion": accion, "actualizado_en": ahora()})
+            try:
+                nuevo = _atender(datos, codigo, carpeta.name, accion, previo, pedido)
+            except ErrorCarga as e:
+                nuevo = _con_error(previo, accion, e.codigo, e.texto, e.datos)
+            except Exception:  # noqa: BLE001 — cualquier cosa queda escrita para la persona
+                traceback.print_exc()
+                nuevo = _con_error(previo, accion, "interno",
+                                   "El procesador falló. El detalle quedó en el registro del servidor.", {})
         escribir_json(ruta_estado, {**_sin_transitorios(nuevo), "pedido_atendido": pedido["n"], "accion": accion,
                                     "actualizado_en": ahora()})
+        _anotar(datos, {"en": ahora(), "lote": carpeta.name, "accion": accion, "estado": nuevo["estado"],
+                        "codigo": nuevo.get("codigo"), "por": pedido.get("por")})
         atendidos.append({"lote": carpeta.name, "accion": accion, "estado": nuevo["estado"]})
     return atendidos
+
+
+def _trabado(datos: Path, lote: str, accion: str, previo: dict, pedido: dict) -> dict:
+    """Dos corridas cortadas. Si la publicación ya había cambiado la base, la
+    carga queda publicada (así se puede deshacer), con el aviso."""
+    texto = "El procesador falló dos veces con esta carga."
+    if accion == "publicar":
+        cortada = _publicacion_cortada(datos, lote)
+        if cortada:
+            diario = cortada[1]
+            return {**_sin_error(previo), "estado": "publicada", "codigo": "trabado", "mensaje": texto,
+                    "publicado_por": pedido.get("por"),
+                    "publicacion": {k: diario[k] for k in ("lote", "publicado_en", "periodo", "sha256")}}
+    return {**_sin_error(previo), "estado": "error", "codigo": "trabado", "mensaje": texto}
 
 
 def _sin_transitorios(estado: dict) -> dict:

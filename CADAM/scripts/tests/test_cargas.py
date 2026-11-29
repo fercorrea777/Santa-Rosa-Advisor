@@ -255,7 +255,8 @@ class TestPublicarYDeshacer(ConDatos):
         resultado = cargas.publicar(self.datos, self.LOTE)
 
         self.assertEqual(ultimo_mes(self.db, "v_importacion"), "2026-09")
-        self.assertEqual(sha(Path(resultado["respaldo"]) / "cadam.db"), self.original)
+        self.assertNotIn("respaldo", resultado, "la ruta del respaldo no va a la pantalla")
+        self.assertEqual(sha(respaldo_de(self.datos) / "cadam.db"), self.original)
         biblioteca = json.loads((self.datos / "cargas" / "biblioteca" / "biblioteca.json").read_text())
         self.assertEqual(biblioteca["importacion"]["sha256"], sha(SEPTIEMBRE / "base importacion.xlsx"))
         self.assertEqual(biblioteca["matriculacion"]["sha256"], sha(AGOSTO / "matriculaciones.xlsx"))
@@ -289,15 +290,124 @@ class TestPublicarYDeshacer(ConDatos):
             cargas.publicar(self.datos, "20261129-110000-bbbbbb")
 
 
+def respaldo_de(datos: Path) -> Path:
+    return sorted((datos / "cargas" / "respaldos").iterdir())[-1]
+
+
+class TestPublicacionCortada(ConDatos):
+    """Publicar a medias no puede dejar datos nuevos en vivo sin forma de volver."""
+    LOTE = "20261129-115000-aaaaaa"
+
+    def setUp(self):
+        super().setUp()
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.original = sha(self.db)
+        self.rev = cargas.revisar(self.datos, REPO, self.LOTE)
+
+    def fallar_en_la_biblioteca(self, excepcion):
+        real = cargas._actualizar_biblioteca
+
+        def rota(*_a, **_k):
+            raise excepcion
+
+        cargas._actualizar_biblioteca = rota
+        self.addCleanup(setattr, cargas, "_actualizar_biblioteca", real)
+        return real
+
+    def test_si_publicar_falla_a_mitad_vuelve_todo_atras(self):
+        self.fallar_en_la_biblioteca(OSError("disco lleno"))
+
+        with self.assertRaises(OSError):
+            cargas.publicar(self.datos, self.LOTE)
+
+        self.assertEqual(sha(self.db), self.original, "la base quedó con los datos nuevos")
+        self.assertEqual(list((self.datos / "cargas" / "respaldos").iterdir()), [])
+
+    def test_si_el_proceso_se_corta_el_reintento_termina_la_publicacion(self):
+        real = self.fallar_en_la_biblioteca(SystemExit("cortado"))
+        with self.assertRaises(SystemExit):
+            cargas.publicar(self.datos, self.LOTE)
+        self.assertNotEqual(sha(self.db), self.original)
+        cargas._actualizar_biblioteca = real
+
+        publicacion = cargas.publicar(self.datos, self.LOTE)
+
+        self.assertEqual(publicacion["periodo"], "2026-09")
+        biblioteca = json.loads((self.datos / "cargas" / "biblioteca" / "biblioteca.json").read_text())
+        self.assertEqual(biblioteca["importacion"]["sha256"], sha(SEPTIEMBRE / "base importacion.xlsx"))
+        cargas.deshacer(self.datos, self.LOTE)
+        self.assertEqual(sha(self.db), self.original)
+
+    def test_un_deshacer_cortado_se_puede_terminar(self):
+        cargas.publicar(self.datos, self.LOTE)
+        real = cargas._restaurar_biblioteca
+
+        def rota(*_a, **_k):
+            raise SystemExit("cortado")
+
+        cargas._restaurar_biblioteca = rota
+        with self.assertRaises(SystemExit):
+            cargas.deshacer(self.datos, self.LOTE)
+        cargas._restaurar_biblioteca = real
+
+        cargas.deshacer(self.datos, self.LOTE)
+
+        self.assertEqual(sha(self.db), self.original)
+        biblioteca = json.loads((self.datos / "cargas" / "biblioteca" / "biblioteca.json").read_text())
+        self.assertEqual(biblioteca["importacion"]["sha256"], sha(AGOSTO / "base importacion.xlsx"))
+
+
+class TestEnlacesPlantados(ConDatos):
+    """El que lee los Excel no puede dejar trampas para el que escribe."""
+    LOTE = "20261129-116000-aaaaaa"
+
+    def setUp(self):
+        super().setUp()
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.trampa = self.dir / "victima.txt"
+        self.trampa.write_text("intacta")
+
+    def test_reemplazar_no_escribe_a_traves_de_un_enlace_con_el_nombre_temporal(self):
+        (self.datos / "cadam.db.nueva").symlink_to(self.trampa)
+        origen = self.dir / "origen.db"
+        origen.write_bytes(b"nueva")
+
+        cargas.reemplazar_archivo(origen, self.datos / "cadam.db")
+
+        self.assertEqual(self.trampa.read_text(), "intacta")
+        self.assertEqual((self.datos / "cadam.db").read_bytes(), b"nueva")
+
+    def test_escribir_estado_no_sigue_un_enlace_con_el_nombre_temporal(self):
+        lote = self.datos / "cargas" / "lotes" / self.LOTE
+        (lote / "estado.json.nuevo").symlink_to(self.trampa)
+
+        cargas.escribir_json(lote / "estado.json", {"ok": 1})
+
+        self.assertEqual(self.trampa.read_text(), "intacta")
+
+    def test_no_publica_si_la_copia_de_trabajo_es_un_enlace(self):
+        cargas.revisar(self.datos, REPO, self.LOTE)
+        trabajo = self.datos / "cargas" / "trabajo" / self.LOTE
+        falsa = self.dir / "falsa.db"
+        shutil.copyfile(trabajo / "cadam.db", falsa)
+        (trabajo / "cadam.db").unlink()
+        (trabajo / "cadam.db").symlink_to(falsa)
+
+        with self.assertRaisesRegex(cargas.ErrorCarga, "enlace"):
+            cargas.publicar(self.datos, self.LOTE)
+
+
 class TestPedidos(ConDatos):
     LOTE = "20261129-120000-aaaaaa"
 
     def estado(self):
         return json.loads((self.datos / "cargas" / "lotes" / self.LOTE / "estado.json").read_text())
 
-    def pedir(self, n, accion):
-        (self.datos / "cargas" / "lotes" / self.LOTE / "pedido.json").write_text(
-            json.dumps({"n": n, "accion": accion, "por": {"id": 7, "nombre": "Angel Miño"}, "en": "2026-11-29T12:00:00Z"}))
+    def pedir(self, n, accion, revision=None, por="Angel Miño"):
+        pedido = {"n": n, "accion": accion, "por": {"id": 7, "nombre": por}, "en": "2026-11-29T12:00:00Z"}
+        if revision:
+            pedido["revision"] = revision
+        (self.datos / "cargas" / "lotes" / self.LOTE / "pedido.json").write_text(json.dumps(pedido))
 
     def test_atiende_cada_pedido_una_vez_y_deja_el_estado(self):
         crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
@@ -308,10 +418,63 @@ class TestPedidos(ConDatos):
         self.assertEqual(self.estado()["pedido_atendido"], 1)
         self.assertEqual(cargas.procesar_pendientes(self.datos, REPO), [])
 
-        self.pedir(2, "publicar")
+        self.pedir(2, "publicar", revision=self.estado()["revision"]["trabajo_sha256"])
         cargas.procesar_pendientes(self.datos, REPO)
         self.assertEqual(self.estado()["estado"], "publicada")
         self.assertEqual(ultimo_mes(self.db, "v_importacion"), "2026-09")
+
+    def test_publicar_una_revision_que_no_se_vio_se_rechaza(self):
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.pedir(1, "revisar")
+        cargas.procesar_pendientes(self.datos, REPO)
+        original = sha(self.db)
+
+        self.pedir(2, "publicar", revision="0" * 64)
+        cargas.procesar_pendientes(self.datos, REPO)
+
+        self.assertEqual(self.estado()["codigo"], "otra_revision")
+        self.assertEqual(sha(self.db), original)
+
+    def test_el_historial_dice_quien_publico_y_quien_deshizo(self):
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.pedir(1, "revisar")
+        cargas.procesar_pendientes(self.datos, REPO)
+        self.pedir(2, "publicar", revision=self.estado()["revision"]["trabajo_sha256"], por="Angel Miño")
+        cargas.procesar_pendientes(self.datos, REPO)
+        self.pedir(3, "deshacer", por="Carlos Román")
+        cargas.procesar_pendientes(self.datos, REPO)
+
+        lineas = [json.loads(l) for l in (self.datos / "cargas" / "historial.jsonl").read_text().splitlines()]
+
+        self.assertEqual([(l["accion"], l["por"]["nombre"], l["estado"]) for l in lineas[1:]],
+                         [("publicar", "Angel Miño", "publicada"), ("deshacer", "Carlos Román", "deshecha")])
+        self.assertEqual(self.estado()["publicado_por"]["nombre"], "Angel Miño")
+
+    def test_la_pasada_que_escribe_no_abre_excel_y_avisa_que_falta_revisar(self):
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.pedir(1, "revisar")
+
+        self.assertEqual(cargas.procesar_pendientes(self.datos, REPO, acciones=cargas.ACCIONES_QUE_ESCRIBEN), [])
+        self.assertTrue(cargas.hay_pendiente(self.datos, "revisar"))
+        cargas.procesar_pendientes(self.datos, REPO, acciones={"revisar"})
+        self.assertFalse(cargas.hay_pendiente(self.datos, "revisar"))
+        self.assertEqual(self.estado()["estado"], "para_revisar")
+
+    def test_los_errores_no_muestran_rutas_del_servidor(self):
+        crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        self.pedir(1, "revisar")
+        real = cargas.revisar
+
+        def rota(*_a, **_k):
+            raise RuntimeError(f"no pude leer {self.datos}/cadam.db en /codigo/CADAM")
+
+        cargas.revisar = rota
+        self.addCleanup(setattr, cargas, "revisar", real)
+        cargas.procesar_pendientes(self.datos, REPO)
+
+        self.assertEqual(self.estado()["codigo"], "interno")
+        self.assertNotIn(str(self.datos), json.dumps(self.estado()))
+        self.assertNotIn("/codigo", json.dumps(self.estado()))
 
     def test_un_error_queda_escrito_en_el_estado_y_no_tira_el_procesador(self):
         crear_lote(self.datos, self.LOTE, [SEPTIEMBRE / "base importacion.xlsx"])
@@ -343,6 +506,19 @@ class TestLineaDeComandos(ConDatos):
         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
         lineas = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
         self.assertEqual(lineas, [{"lote": lote, "accion": "revisar", "estado": "para_revisar"}])
+
+    def test_en_modo_escribir_deja_el_latido_y_sale_con_10_si_hay_que_revisar(self):
+        lote = "20261129-140000-bbbbbb"
+        carpeta = crear_lote(self.datos, lote, [SEPTIEMBRE / n for n in IMPORTACION_SEPTIEMBRE])
+        (carpeta / "pedido.json").write_text(json.dumps({"n": 1, "accion": "revisar"}))
+        orden = [sys.executable, "-E", "-P", str(SCRIPTS / "procesar_cargas.py"),
+                 "--datos", str(self.datos), "--codigo", str(REPO), "--modo", "escribir"]
+
+        r = subprocess.run(orden, capture_output=True, text=True, cwd=self.dir, timeout=600)
+
+        self.assertEqual(r.returncode, 10, r.stderr[-3000:])
+        self.assertIn("latido", json.loads((self.datos / "cargas" / "procesador.json").read_text()))
+        self.assertFalse((carpeta / "estado.json").exists())
 
 
 if __name__ == "__main__":
