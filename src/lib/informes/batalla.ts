@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { escribirAtomico } from "@/lib/escribir-atomico";
 
 /**
  * "Batalla por modelo": el bubble chart del equipo de producto, tal cual
@@ -88,8 +89,6 @@ export function getBatalla(): Batalla | null {
 export function guardarBatalla(b: Batalla): void {
   const ruta = resolverRuta();
   fs.mkdirSync(path.dirname(ruta), { recursive: true });
-  const tmp = `${ruta}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(b, null, 2) + "\n", "utf-8");
-  fs.renameSync(tmp, ruta);
+  escribirAtomico(ruta, JSON.stringify(b, null, 2) + "\n");
   cached = null;
 }

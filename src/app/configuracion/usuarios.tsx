@@ -125,6 +125,7 @@ const ROTULO: Record<string, string> = {
   usuario_creado: "alta", invitacion_enviada: N_("invitación"), reset_por_admin: N_("reset por admin"), enlace_reset_enviado: N_("enlace de reset"),
   rol_cambiado: N_("rol"), usuario_baja: "baja", usuario_alta: N_("reactivado"), usuario_borrado: N_("borrado"), correo_cambiado: N_("correo"),
   sesion_cortada: N_("sesión cortada"),
+  carga_publicar: N_("pidió publicar datos"), carga_deshacer: N_("pidió deshacer una carga"),
 };
 // «alta» y «baja» (de un usuario) valen «high» y «low» en otras pantallas, y el catálogo traduce por el texto en
 // castellano (una sola frase, una sola traducción): su inglés va aparte y no pasa por t().
@@ -163,6 +164,8 @@ function detalleDeAuditoria(detalle: string, i18n: I18n): string {
   m = /^por cuenta, (\d+)s$/.exec(detalle);
   if (m) return t("por cuenta, {s}s", { s: m[1] });
   if (detalle === "clave general") return t("clave general");
+  const carga = /^carga (\S+?)(?: · hasta (\S+))?$/.exec(detalle);
+  if (carga) return carga[2] ? t("carga {id} · hasta {periodo}", { id: carga[1], periodo: carga[2] }) : t("carga {id}", { id: carga[1] });
   if (detalle === "frenado por casilla") return t("frenado por casilla");
   m = /^sin SMTP, enlace mostrado a (.+)$/.exec(detalle);
   if (m) return t("sin SMTP, enlace mostrado a {quien}", { quien: quien(m[1]) });

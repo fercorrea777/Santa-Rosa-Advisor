@@ -11,7 +11,7 @@ import path from "node:path";
 import { cookies } from "next/headers";
 import { anotarFallo, bloqueadoPor } from "@/lib/auth/freno";
 import { leerSesion, NOMBRE_COOKIE } from "@/lib/auth/sesion";
-import { getUsuario } from "@/lib/auth/usuarios";
+import { getUsuario, type Usuario } from "@/lib/auth/usuarios";
 import { vigenciaDe } from "@/lib/auth/vigencia";
 import { resolverDbPath } from "@/lib/cadam/db";
 import { ErrorCargaWeb, type Persona } from "@/lib/cargas/almacen";
@@ -30,6 +30,21 @@ export function json(cuerpo: unknown, status = 200): Response {
 /** Doce archivos, un par de arrepentimientos y los pedidos: 150 escrituras
  *  cada diez minutos alcanzan de sobra. */
 const FRENO = { max: 150, esperaMs: 10 * 60_000, ventanaMs: 10 * 60_000 };
+
+/** La cuenta sigue viva, es admin y la sesión no quedó vieja (clave o rol cambiados). */
+function cuentaAlDia(usuario: Usuario | null, version: number): usuario is Usuario {
+  return !!usuario && usuario.activo && usuario.rol === "admin" && usuario.sesion_version === version;
+}
+
+/** Para las pantallas: lo mismo, sin tirar si la base no responde. */
+export async function esAdminAlDia(id: number, version: number): Promise<boolean> {
+  try {
+    return cuentaAlDia(await getUsuario(id), version);
+  } catch (e) {
+    console.error("cargas: no se pudo comprobar la cuenta:", (e as Error).message);
+    return false;
+  }
+}
 
 /** La persona que puede cargar datos, o la respuesta de error lista. */
 export async function adminDeCargas(request: Request, t: T): Promise<Persona | Response> {
@@ -52,7 +67,7 @@ export async function adminDeCargas(request: Request, t: T): Promise<Persona | R
   }
   try {
     const usuario = await getUsuario(sesion.id);
-    if (!usuario || !usuario.activo || usuario.rol !== "admin") return json({ error: t("Necesitás rol de administrador.") }, 403);
+    if (!cuentaAlDia(usuario, sesion.version)) return json({ error: t("Necesitás rol de administrador.") }, 403);
     // El id sale de la sesión firmada (Postgres devuelve los bigint como texto).
     return { id: sesion.id, nombre: usuario.nombre, email: usuario.usuario };
   } catch (e) {
@@ -79,6 +94,8 @@ export function respuestaDeError(e: unknown, t: T): Response {
     demasiados: t("Como mucho {max} archivos por carga.", { max }),
     falta_confirmar: t("Antes de publicar, marcá que revisaste las diferencias."),
     no_es_la_ultima: t("Solo se puede deshacer la última publicación."),
+    otra_revision: t("La revisión cambió después de que la miraste: revisá de nuevo antes de publicar."),
+    enlace: t("Hay algo raro en la carpeta de cargas: avisá a quien administra el tablero."),
   };
   return json({ error: mensajes[e.codigo] ?? t("No se pudo guardar. Probá de nuevo."), codigo: e.codigo }, e.estadoHttp);
 }

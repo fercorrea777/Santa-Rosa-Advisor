@@ -657,7 +657,8 @@ export type EventoAcceso =
   | "clave_restablecida" | "clave_cambiada"
   | "usuario_creado" | "invitacion_enviada" | "reset_por_admin" | "enlace_reset_enviado"
   | "rol_cambiado" | "usuario_baja" | "usuario_alta" | "usuario_borrado" | "correo_cambiado"
-  | "sesion_cortada";
+  | "sesion_cortada"
+  | "carga_publicar" | "carga_deshacer";
 
 export interface EventoAuditoria {
   id: number;

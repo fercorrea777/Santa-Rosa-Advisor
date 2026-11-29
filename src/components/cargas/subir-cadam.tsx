@@ -171,7 +171,8 @@ export function SubirCadam({ lotesIniciales, latidoInicial }: { lotesIniciales: 
     hacer(async () => (await api<{ lote: VistaLote }>(`/api/cargas/${lote!.id}/pedido`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accion, confirmado }),
+      // Publicar nombra la revisión que está en pantalla.
+      body: JSON.stringify({ accion, confirmado, revision: accion === "publicar" ? lote!.procesador.revision?.trabajo_sha256 : undefined }),
     })).lote);
 
   const quitar = (guardado: string) =>
@@ -536,6 +537,8 @@ function Publicada({ lote, ocupado, onDeshacer, onNueva }: {
   const [seguro, setSeguro] = React.useState(false);
   const publicacion = lote.procesador.publicacion;
   const deshecha = lote.estado === "deshecha";
+  const publico = lote.procesador.publicado_por?.nombre ?? lote.creado_por.nombre;
+  const deshizo = lote.procesador.deshecho_por?.nombre;
   return (
     <Card>
       <CardContent className="flex flex-col items-start gap-3 py-6">
@@ -551,9 +554,11 @@ function Publicada({ lote, ocupado, onDeshacer, onNueva }: {
         </p>
         <p className="text-sm text-muted-foreground">
           {deshecha && lote.procesador.deshecho
-            ? t("Deshecha el {fecha}.", { fecha: fmt.formatFechaHora(lote.procesador.deshecho.deshecho_en) })
+            ? deshizo
+              ? t("La deshizo {nombre} el {fecha}.", { nombre: deshizo, fecha: fmt.formatFechaHora(lote.procesador.deshecho.deshecho_en) })
+              : t("Deshecha el {fecha}.", { fecha: fmt.formatFechaHora(lote.procesador.deshecho.deshecho_en) })
             : publicacion
-              ? t("La subió {nombre} el {fecha}.", { nombre: lote.creado_por.nombre, fecha: fmt.formatFechaHora(publicacion.publicado_en) })
+              ? t("La publicó {nombre} el {fecha}.", { nombre: publico, fecha: fmt.formatFechaHora(publicacion.publicado_en) })
               : null}
         </p>
         <div className="flex flex-wrap items-center gap-2">

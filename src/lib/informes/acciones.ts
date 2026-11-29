@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { escribirAtomico } from "@/lib/escribir-atomico";
 
 /**
  * Acciones comerciales del mes: el Excel de Fernando ("ACCIONES
@@ -146,9 +147,7 @@ export function guardarAcciones(a: AccionesMes): void {
   const actual = leerArchivo();
   const meses = { ...actual.meses, [a.mes]: a };
   fs.mkdirSync(path.dirname(ruta), { recursive: true });
-  const tmp = `${ruta}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ meses }, null, 2) + "\n", "utf-8");
-  fs.renameSync(tmp, ruta);
+  escribirAtomico(ruta, JSON.stringify({ meses }, null, 2) + "\n");
   cached = null;
 }
 

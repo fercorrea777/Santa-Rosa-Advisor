@@ -14,12 +14,15 @@
  *
  * En producción la app corre como root y el procesador como el usuario del
  * servidor: lo que la app crea se le entrega al dueño del volumen, para que el
- * procesador pueda escribir adentro.
+ * procesador pueda escribir adentro. Como ese otro lado abre archivos de afuera,
+ * la app NUNCA sigue un enlace: lee sin seguirlos, comprueba cada carpeta y crea
+ * los archivos solo si no existen.
  *
  * Sin dependencias del resto de la app: se prueba solo, con
  * `node --test scripts/tests/almacen-cargas.test.mjs`.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { constants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -63,6 +66,8 @@ export interface Pedido {
   por: Persona;
   en: string;
   version: number;
+  /** Al publicar: la revisión que la persona vio (trabajo_sha256). */
+  revision?: string;
 }
 
 /** Un bloqueo o algo a confirmar, como lo escribe el procesador: el código y los
@@ -82,6 +87,8 @@ export interface FuenteRevisada {
   perdidos: [string, number][];
 }
 export interface Revision {
+  /** Huella de la copia ya ingestada: es lo que se publica. */
+  trabajo_sha256?: string | null;
   periodo: string | null;
   periodo_actual: string | null;
   revisado_en: string;
@@ -102,6 +109,8 @@ export interface Procesado {
   revision?: Revision | null;
   publicacion?: { publicado_en: string; periodo: string } | null;
   deshecho?: { deshecho_en: string } | null;
+  publicado_por?: { nombre: string } | null;
+  deshecho_por?: { nombre: string } | null;
 }
 export interface VistaLote extends Lote {
   estado: EstadoLote;
@@ -124,11 +133,36 @@ export class ErrorCargaWeb extends Error {
 
 // --- disco ------------------------------------------------------------------
 
+const MAX_BYTES_JSON = 4 * 1024 * 1024;
+
 async function leerJson<T>(ruta: string): Promise<T | null> {
+  let archivo: fs.FileHandle | null = null;
   try {
-    return JSON.parse(await fs.readFile(ruta, "utf8")) as T;
+    archivo = await fs.open(ruta, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const info = await archivo.stat();
+    if (!info.isFile() || info.size > MAX_BYTES_JSON) return null;
+    return JSON.parse(await archivo.readFile("utf8")) as T;
   } catch {
     return null;
+  } finally {
+    await archivo?.close();
+  }
+}
+
+/** Cada carpeta desde el volumen hasta `ruta` es una carpeta de verdad (o
+ *  todavía no existe): un enlace ahí haría escribir o borrar afuera. */
+async function exigirCarpetas(raiz: string, ruta: string): Promise<void> {
+  let actual = raiz;
+  for (const parte of path.relative(raiz, ruta).split(path.sep).filter(Boolean)) {
+    actual = path.join(actual, parte);
+    let info;
+    try {
+      info = await fs.lstat(actual);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw e;
+    }
+    if (!info.isDirectory()) throw new ErrorCargaWeb("enlace", 500);
   }
 }
 
@@ -137,21 +171,24 @@ async function leerJson<T>(ruta: string): Promise<T | null> {
 async function entregar(ruta: string, referencia: string): Promise<void> {
   try {
     const dueno = await fs.stat(referencia);
-    await fs.chown(ruta, dueno.uid, dueno.gid);
+    await fs.lchown(ruta, dueno.uid, dueno.gid);
   } catch {
     // Sin permiso para cambiar de dueño: queda como está.
   }
 }
 
 async function crearCarpeta(ruta: string, referencia: string): Promise<void> {
+  await exigirCarpetas(referencia, ruta);
   await fs.mkdir(ruta, { recursive: true });
+  await exigirCarpetas(referencia, ruta);
   await entregar(ruta, referencia);
 }
 
 /** Atómico: el procesador puede estar leyendo en este mismo momento. */
 async function escribirJson(ruta: string, valor: unknown, referencia: string): Promise<void> {
-  const temporal = `${ruta}.${randomBytes(4).toString("hex")}.nuevo`;
-  await fs.writeFile(temporal, JSON.stringify(valor, null, 1), "utf8");
+  await exigirCarpetas(referencia, path.dirname(ruta));
+  const temporal = `${ruta}.${randomBytes(8).toString("hex")}.nuevo`;
+  await fs.writeFile(temporal, JSON.stringify(valor, null, 1), { encoding: "utf8", flag: "wx" });
   await entregar(temporal, referencia);
   await fs.rename(temporal, ruta);
 }
@@ -195,6 +232,7 @@ function vista(lote: Lote, pedido: Pedido | null, procesado: Procesado): VistaLo
 
 export async function leerLote(dir: string, id: string): Promise<VistaLote> {
   const carpeta = rutaLote(dir, id);
+  await exigirCarpetas(volumen(dir), carpeta);
   const lote = await leerJson<Lote>(path.join(carpeta, "lote.json"));
   if (!lote) throw new ErrorCargaWeb("no_existe", 404);
   const [pedido, procesado] = await Promise.all([
@@ -227,6 +265,7 @@ export async function latidoProcesador(dir: string): Promise<string | null> {
 
 async function borrarBorradoresViejos(dir: string): Promise<void> {
   const limite = Date.now() - DIAS_BORRADOR * 86_400_000;
+  await exigirCarpetas(volumen(dir), path.join(dir, "lotes"));
   for (const lote of await listarLotes(dir, 200)) {
     if (!lote.pedido && !lote.procesador.estado && Date.parse(lote.creado_en) < limite) {
       await fs.rm(rutaLote(dir, lote.id), { recursive: true, force: true });
@@ -297,7 +336,11 @@ export async function agregarArchivo(dir: string, id: string, nombre: string, da
     if (n > 99) n = Array.from({ length: 99 }, (_, i) => i + 1).find((i) => !usados.has(i))!;
     const guardado = `${String(n).padStart(2, "0")}.xlsx`;
     const destino = path.join(rutaLote(dir, id), "archivos", guardado);
-    await fs.writeFile(destino, datos);
+    await exigirCarpetas(volumen(dir), path.dirname(destino));
+    // Si hay algo con ese nombre (un enlace plantado) se borra a él, no a donde
+    // apunta, y el archivo se crea de cero.
+    await fs.rm(destino, { force: true });
+    await fs.writeFile(destino, datos, { flag: "wx" });
     await entregar(destino, volumen(dir));
     const archivo: ArchivoLote = {
       guardado, nombre: limpio, bytes: datos.byteLength,
@@ -315,6 +358,7 @@ export async function quitarArchivo(dir: string, id: string, guardado: string): 
     if (!NOMBRE_GUARDADO.test(guardado) || !lote.archivos.some((a) => a.guardado === guardado)) {
       throw new ErrorCargaWeb("no_existe", 404);
     }
+    await exigirCarpetas(volumen(dir), path.join(rutaLote(dir, id), "archivos"));
     await fs.rm(path.join(rutaLote(dir, id), "archivos", guardado), { force: true });
     await guardarLote(dir, lote, lote.archivos.filter((a) => a.guardado !== guardado));
     return leerLote(dir, id);
@@ -332,7 +376,7 @@ async function ultimaPublicada(dir: string): Promise<string | null> {
 const ABIERTOS: EstadoLote[] = ["borrador", "para_revisar", "bloqueada", "error"];
 
 export async function pedir(
-  dir: string, id: string, accion: Accion, persona: Persona, opciones: { confirmado?: boolean } = {}
+  dir: string, id: string, accion: Accion, persona: Persona, opciones: { confirmado?: boolean; revision?: string } = {}
 ): Promise<VistaLote> {
   return conCandado(id, async () => {
     const lote = await leerLote(dir, id);
@@ -344,8 +388,13 @@ export async function pedir(
             : false;
     if (!permitido) throw new ErrorCargaWeb("estado", 409);
     if (accion === "revisar" && !lote.archivos.length) throw new ErrorCargaWeb("vacia", 409);
-    if (accion === "publicar" && lote.procesador.revision?.confirmar?.length && !opciones.confirmado) {
-      throw new ErrorCargaWeb("falta_confirmar", 409);
+    if (accion === "publicar") {
+      // Se publica lo que la persona vio: otra pestaña u otro admin pueden haber revisado de nuevo.
+      const vista = lote.procesador.revision?.trabajo_sha256;
+      if (!vista || opciones.revision !== vista) throw new ErrorCargaWeb("otra_revision", 409);
+      if (lote.procesador.revision?.confirmar?.length && !opciones.confirmado) {
+        throw new ErrorCargaWeb("falta_confirmar", 409);
+      }
     }
     if (accion === "deshacer" && (await ultimaPublicada(dir)) !== id) throw new ErrorCargaWeb("no_es_la_ultima", 409);
 
@@ -355,6 +404,7 @@ export async function pedir(
       por: { id: persona.id, nombre: persona.nombre, email: persona.email },
       en: new Date().toISOString(),
       version: lote.version,
+      ...(accion === "publicar" ? { revision: opciones.revision } : {}),
     };
     await escribirJson(path.join(rutaLote(dir, id), "pedido.json"), pedido, volumen(dir));
     return leerLote(dir, id);

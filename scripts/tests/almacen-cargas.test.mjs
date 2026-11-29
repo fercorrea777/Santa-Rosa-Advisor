@@ -75,12 +75,16 @@ test("los pedidos van numerados, de a uno y solo cuando el estado lo permite", a
   await assert.rejects(A.pedir(dir, id, "revisar", ANGEL), conCodigo("en_curso"));
   await assert.rejects(A.agregarArchivo(dir, id, "otro.xlsx", NEV), conCodigo("en_curso"));
 
-  procesado(id, { estado: "para_revisar", pedido_atendido: 1, revision: { confirmar: [{ codigo: "mes_cambia", texto: "x" }] } });
+  procesado(id, { estado: "para_revisar", pedido_atendido: 1, revision: { trabajo_sha256: "abc", confirmar: [{ codigo: "mes_cambia", texto: "x" }] } });
   assert.equal((await A.leerLote(dir, id)).estado, "para_revisar");
-  await assert.rejects(A.pedir(dir, id, "publicar", ANGEL), conCodigo("falta_confirmar"));
-  lote = await A.pedir(dir, id, "publicar", ANGEL, { confirmado: true });
+  await assert.rejects(A.pedir(dir, id, "publicar", ANGEL, { revision: "abc" }), conCodigo("falta_confirmar"));
+  // Publicar nombra la revisión que se vio: una pantalla vieja (otra pestaña, otro admin) no publica otra.
+  await assert.rejects(A.pedir(dir, id, "publicar", ANGEL, { confirmado: true, revision: "vieja" }), conCodigo("otra_revision"));
+  await assert.rejects(A.pedir(dir, id, "publicar", ANGEL, { confirmado: true }), conCodigo("otra_revision"));
+  lote = await A.pedir(dir, id, "publicar", ANGEL, { confirmado: true, revision: "abc" });
   assert.equal(lote.pedido.n, 2);
   assert.equal(lote.pedido.accion, "publicar");
+  assert.equal(lote.pedido.revision, "abc");
 
   procesado(id, { estado: "publicada", pedido_atendido: 2, publicacion: { publicado_en: "2026-11-29T12:00:00Z", periodo: "2026-10" } });
   await assert.rejects(A.pedir(dir, id, "descartar", ANGEL), conCodigo("estado"));
@@ -136,4 +140,51 @@ test("la lista va de la más nueva a la más vieja, y el latido del procesador s
   assert.equal(await A.latidoProcesador(dir), null);
   fs.writeFileSync(path.join(dir, "procesador.json"), '{"latido":"2026-11-29T12:00:00Z"}');
   assert.equal(await A.latidoProcesador(dir), "2026-11-29T12:00:00Z");
+});
+
+// --- enlaces plantados ------------------------------------------------------
+// La app corre como root sobre un volumen que también escribe el procesador: nada puede seguir un enlace.
+
+function afuera() {
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "advisor-afuera-"));
+  const victima = path.join(carpeta, "victima.txt");
+  fs.writeFileSync(victima, "intacta");
+  return { carpeta, victima };
+}
+
+test("un enlace con el nombre del próximo archivo no se sigue", async () => {
+  const { victima } = afuera();
+  const { id } = await A.crearLote(dir, ANGEL);
+  fs.symlinkSync(victima, path.join(dir, "lotes", id, "archivos", "01.xlsx"));
+
+  const lote = await A.agregarArchivo(dir, id, "import nev.xlsx", NEV);
+
+  assert.equal(fs.readFileSync(victima, "utf8"), "intacta");
+  assert.equal(lote.archivos.length, 1);
+  assert.ok(fs.lstatSync(path.join(dir, "lotes", id, "archivos", lote.archivos[0].guardado)).isFile());
+});
+
+test("una carpeta cambiada por un enlace no se usa", async () => {
+  const { carpeta } = afuera();
+  const { id } = await A.crearLote(dir, ANGEL);
+  const archivos = path.join(dir, "lotes", id, "archivos");
+  fs.rmSync(archivos, { recursive: true });
+  fs.symlinkSync(carpeta, archivos);
+
+  await assert.rejects(A.agregarArchivo(dir, id, "import nev.xlsx", NEV), conCodigo("enlace"));
+
+  assert.deepEqual(fs.readdirSync(carpeta), ["victima.txt"]);
+});
+
+test("un estado.json que es un enlace no se lee", async () => {
+  const { carpeta } = afuera();
+  const secreto = path.join(carpeta, "secreto.json");
+  fs.writeFileSync(secreto, JSON.stringify({ estado: "para_revisar", pedido_atendido: 0, mensaje: "SECRETO" }));
+  const { id } = await A.crearLote(dir, ANGEL);
+  fs.symlinkSync(secreto, path.join(dir, "lotes", id, "estado.json"));
+
+  const lote = await A.leerLote(dir, id);
+
+  assert.equal(lote.estado, "borrador");
+  assert.equal(lote.procesador.mensaje, undefined);
 });

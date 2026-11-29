@@ -84,6 +84,8 @@ export function textoAviso(aviso: Aviso, t: T, fmt: Formatos): string {
       return t("No encontré fechas en los archivos de CADAM.");
     case "anterior":
       return t("Estos archivos llegan hasta {periodo}: son anteriores a lo que ya está publicado ({actual}).", { periodo: periodo("periodo"), actual: periodo("actual") });
+    case "enlace":
+      return t("Hay algo raro en la carpeta de cargas: avisá a quien administra el tablero.");
     case "ingest":
       return t("La ingesta falló: {detalle}", { detalle: s("detalle") });
     case "retrocede":
@@ -113,6 +115,9 @@ export function textoError(lote: VistaLote, t: T): string | null {
     no_es_la_ultima: t("Solo se puede deshacer la última publicación."),
     cambio_despues: t("Los datos cambiaron después de esta publicación (por ejemplo, una carga hecha por fuera de la web): no se puede deshacer desde acá."),
     trabado: t("El servidor falló dos veces con esta carga. Avisá a quien administra el tablero."),
+    otra_revision: t("La revisión cambió después de que la miraste: revisá de nuevo antes de publicar."),
+    interno: t("El procesador falló. El detalle quedó en el registro del servidor."),
+    enlace: t("Hay algo raro en la carpeta de cargas: avisá a quien administra el tablero."),
   };
   return (codigo && mensajes[codigo]) || mensaje || null;
 }

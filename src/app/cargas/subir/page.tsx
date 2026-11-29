@@ -5,7 +5,7 @@ import { SubirCadam } from "@/components/cargas/subir-cadam";
 import { leerSesion, NOMBRE_COOKIE } from "@/lib/auth/sesion";
 import { getCobertura } from "@/lib/cadam/mercado";
 import { latidoProcesador, listarLotes } from "@/lib/cargas/almacen";
-import { dirCargas } from "@/lib/cargas/puerta";
+import { dirCargas, esAdminAlDia } from "@/lib/cargas/puerta";
 import { getI18n } from "@/lib/i18n/servidor";
 
 /**
@@ -19,7 +19,8 @@ export default async function SubirCadamPage() {
   const { t, fmt } = await getI18n();
   const clave = process.env.ADVISOR_CLAVE;
   const sesion = clave ? leerSesion((await cookies()).get(NOMBRE_COOKIE)?.value, clave) : null;
-  const conCuenta = sesion?.tipo === "usuario" && sesion.rol === "admin";
+  // La lista de cargas lleva nombres y correos: se comprueba la cuenta acá, no solo en el marco.
+  const conCuenta = sesion?.tipo === "usuario" && sesion.rol === "admin" && (await esAdminAlDia(sesion.id, sesion.version));
   const cobertura = getCobertura();
   const [lotes, latido] = conCuenta
     ? await Promise.all([listarLotes(dirCargas(), 10).catch(() => []), latidoProcesador(dirCargas()).catch(() => null)])

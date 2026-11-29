@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { escribirAtomico } from "@/lib/escribir-atomico";
 
 // parametros.json vive junto al pipeline de CADAM; el equipo comercial lo
 // edita en un solo lugar. Mismo orden de busqueda que la base (db.ts):
@@ -170,9 +171,7 @@ export function guardarParametros(
   if (cambios.competidores_clave) actual.competidores_clave = cambios.competidores_clave;
   if (cambios.metas_mensuales) actual.metas_mensuales = cambios.metas_mensuales;
   if (cambios.presupuesto) actual.presupuesto = cambios.presupuesto;
-  const tmp = `${ruta}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(actual, null, 2) + "\n", "utf-8");
-  fs.renameSync(tmp, ruta);
+  escribirAtomico(ruta, JSON.stringify(actual, null, 2) + "\n");
   // El caché de módulo quedó viejo: sin esto, la página seguiría mostrando
   // los valores anteriores hasta el próximo reinicio del proceso.
   cached = null;
