@@ -8,10 +8,16 @@
 #
 #     docker build -t advisor-cargas:1 - < CADAM/Dockerfile.cargas
 #
+# La arma sola procesar-cargas.sh si falta, con la copia de este archivo que
+# está en ~/advisor-cargas/ del servidor.
+#
 # Las versiones son las mismas con las que se verificó la ingesta (CADAM/
 # requirements.txt pide mínimos). defusedxml: openpyxl lo usa solo, y sin él
 # un XML malicioso dentro de un .xlsx puede agotar la memoria.
 FROM python:3.12-slim
+# Sin esta marca la limpieza diaria de Coolify borra la imagen (pasó el
+# 29/11/2026): acá no queda ningún contenedor corriendo que la retenga.
+LABEL coolify.managed="true"
 RUN pip install --no-cache-dir pandas==3.0.2 openpyxl==3.1.5 xlrd==2.0.2 defusedxml==0.7.1
 USER 1000:1000
 ENTRYPOINT ["python", "-I"]

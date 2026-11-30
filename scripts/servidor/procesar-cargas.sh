@@ -18,8 +18,8 @@
 # ESTE SCRIPT NO LEE NI ESCRIBE NADA ADENTRO DEL VOLUMEN: un enlace plantado
 # ahí solo existe adentro del contenedor y no puede llegar al disco del servidor.
 #
-# Instalación (una vez, desde la notebook):
-#     docker build -t advisor-cargas:1 - < CADAM/Dockerfile.cargas      (en el servidor)
+# Instalación (una vez, desde la notebook; repetir el scp si cambian):
+#     scp CADAM/Dockerfile.cargas srpy-servidor:advisor-cargas/Dockerfile.cargas
 #     scp scripts/servidor/procesar-cargas.sh srpy-servidor:advisor-cargas/procesar.sh
 #     crontab: * * * * * flock -n $HOME/advisor-cargas/candado $HOME/advisor-cargas/procesar.sh >> $HOME/advisor-cargas/registro.log 2>&1
 set -euo pipefail
@@ -44,6 +44,24 @@ if [ -z "$CT" ]; then
   exit 1
 fi
 
+# La imagen puede desaparecer: la limpieza diaria de Coolify borra toda imagen
+# sin contenedor y sin la marca coolify.managed=true (pasó el 29/11/2026). Se
+# rearma con la receta copiada a mano en el servidor, nunca con la que viene
+# adentro de la app: armar una imagen ejecuta lo que diga el Dockerfile.
+if ! docker image inspect "$IMAGEN" >/dev/null 2>&1; then
+  RECETA="$BASE/Dockerfile.cargas"
+  if [ ! -f "$RECETA" ]; then
+    echo "$(date '+%F %T') no está la imagen $IMAGEN y falta $RECETA para armarla" >&2
+    exit 1
+  fi
+  echo "$(date '+%F %T') no está la imagen $IMAGEN: se arma de nuevo"
+  # La receta entra por la entrada estándar: no se le pasa ninguna carpeta.
+  if ! timeout --kill-after=20 "$LIMITE" docker build -q -t "$IMAGEN" - < "$RECETA"; then
+    echo "$(date '+%F %T') no se pudo armar la imagen $IMAGEN: se reintenta en la próxima corrida" >&2
+    exit 1
+  fi
+fi
+
 # El código se copia solo cuando cambia la imagen desplegada.
 IMG=$(docker inspect -f '{{.Image}}' "$CT")
 if [ ! -d "$BASE/codigo" ] || [ "$(cat "$BASE/codigo.imagen" 2>/dev/null || true)" != "$IMG" ]; then
@@ -66,6 +84,7 @@ correr() {
   codigo=0
   # --init: sin él Python es el proceso 1 e ignora el SIGTERM de `timeout`.
   timeout --kill-after=20 "$LIMITE" docker run --rm --init --name "$nombre" \
+    --label coolify.managed=false \
     --network none --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
     --read-only --tmpfs /tmp:rw,size=512m --memory 2g --cpus 2 --pids-limit 256 -e HOME=/tmp \
     -v "$DATOS:/datos" "$@" -v "$BASE/codigo:/codigo:ro" \
